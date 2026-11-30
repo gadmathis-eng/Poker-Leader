@@ -134,12 +134,15 @@ struct CirclesHomeView: View {
             .background(AppTheme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NotificationCenterButton(unreadCount: unreadNotificationCount) {
-                        NotificationRepository(context: context).markAllAsSeen()
-                        showNotificationCenter = true
+                if #available(iOS 26.0, *) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        notificationButton
                     }
-                    .fixedSize()
+                    .sharedBackgroundVisibility(.hidden)
+                } else {
+                    ToolbarItem(placement: .topBarLeading) {
+                        notificationButton
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showEditCircles = true } label: {
@@ -197,6 +200,14 @@ struct CirclesHomeView: View {
                 }
             }
         }
+    }
+
+    private var notificationButton: some View {
+        NotificationCenterButton(unreadCount: unreadNotificationCount) {
+            NotificationRepository(context: context).markAllAsSeen()
+            showNotificationCenter = true
+        }
+        .fixedSize()
     }
 
     private func refreshNotifications() async {

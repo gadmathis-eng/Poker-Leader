@@ -45,7 +45,7 @@ struct NotificationCenterButton: View {
             .overlay(alignment: .topTrailing) {
                 if showsBadge {
                     notificationBadge
-                        .offset(x: 6, y: -4)
+                        .offset(x: 4, y: -4)
                 }
             }
             .frame(width: containerSize, height: containerSize)
@@ -149,7 +149,7 @@ struct NotificationCenterSheet: View {
                 if !visibleNotifications.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Mark all read") {
-                            NotificationRepository(context: context).clearAllNotifications()
+                            NotificationRepository(context: context).markAllAsSeen()
                         }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(AppTheme.positive)

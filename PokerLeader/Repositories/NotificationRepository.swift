@@ -40,21 +40,6 @@ final class NotificationRepository {
         try? context.save()
     }
 
-    func clearAllNotifications() {
-        guard let notifications = try? allNotifications() else { return }
-        var dismissed = dismissedKeys
-
-        for notification in notifications {
-            if let key = persistenceKey(for: notification) {
-                dismissed.insert(key)
-            }
-            context.delete(notification)
-        }
-
-        dismissedKeys = dismissed
-        try? context.save()
-    }
-
     func createGamePlayedNotificationIfNeeded(
         session: SessionModel,
         net: Decimal,
@@ -198,7 +183,8 @@ final class NotificationRepository {
 
     private func notificationExists(externalId: String, kind: AppNotificationKind) -> Bool {
         guard let notifications = try? allNotifications() else { return false }
-        return notifications.contains { $0.externalId == externalId && $0.kind == kind }
+        let key = dismissalKey(kind: kind, externalId: externalId)
+        return notifications.contains { persistenceKey(for: $0) == key }
     }
 
     private func persistenceKey(for notification: AppNotificationModel) -> String? {
