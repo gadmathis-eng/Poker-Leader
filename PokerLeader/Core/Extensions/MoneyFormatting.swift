@@ -15,11 +15,7 @@ enum MoneyFormatting {
     }
 
     static func decimalString(_ amount: Decimal) -> String {
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .decimal
-        formatter.maximumFractionDigits = 2
-        formatter.minimumFractionDigits = amountHasFraction(amount) ? 2 : 0
-
+        let formatter = amountHasFraction(amount) ? fractionFormatter : wholeFormatter
         return formatter.string(from: NSDecimalNumber(decimal: amount)) ?? "0"
     }
 
@@ -29,11 +25,31 @@ enum MoneyFormatting {
             return symbol
         }
 
-        if let localizedSymbol = localizedCurrencySymbol(for: normalizedCode) {
-            return localizedSymbol
-        }
+        symbolCacheLock.lock()
+        let cached = symbolCache[normalizedCode]
+        symbolCacheLock.unlock()
+        if let cached { return cached }
 
-        return normalizedCode
+        let symbol = localizedCurrencySymbol(for: normalizedCode) ?? normalizedCode
+        symbolCacheLock.lock()
+        symbolCache[normalizedCode] = symbol
+        symbolCacheLock.unlock()
+        return symbol
+    }
+
+    private static let wholeFormatter = makeDecimalFormatter(minimumFractionDigits: 0)
+    private static let fractionFormatter = makeDecimalFormatter(minimumFractionDigits: 2)
+
+    /// Resolving an unknown symbol walks every locale, so each code is only resolved once.
+    private static var symbolCache: [String: String] = [:]
+    private static let symbolCacheLock = NSLock()
+
+    private static func makeDecimalFormatter(minimumFractionDigits: Int) -> NumberFormatter {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.maximumFractionDigits = 2
+        formatter.minimumFractionDigits = minimumFractionDigits
+        return formatter
     }
 
     private static func amountHasFraction(_ amount: Decimal) -> Bool {

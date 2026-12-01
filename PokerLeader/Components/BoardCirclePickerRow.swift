@@ -62,8 +62,11 @@ struct BoardCirclePickerRow: View {
                     Text("\(leaderName) leads with")
                         .font(.caption)
                         .foregroundStyle(AppTheme.muted)
-                    MoneyText(amount: leaderNet, currencyCode: circle.currencyCode)
-                        .font(.caption.weight(.semibold))
+                    MoneyText(
+                        amount: leaderNet,
+                        currencyCode: circle.currencyCode,
+                        font: .system(.caption, design: .rounded).weight(.semibold)
+                    )
                     Spacer()
                     Text("Played \(lastPlayedText)")
                         .font(.caption2)

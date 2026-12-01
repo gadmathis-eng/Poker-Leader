@@ -14,6 +14,16 @@ extension View {
     }
 }
 
+/// A light press response for full-width buttons and tappable cards.
+struct PressableButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
 /// One pull handle, in the same color as sheet titles, so it does not sit gray
 /// against white copy. Use this instead of the system grabber.
 struct SheetDragHandle: View {

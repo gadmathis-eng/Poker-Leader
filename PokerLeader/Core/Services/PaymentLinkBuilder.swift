@@ -230,14 +230,18 @@ enum PaymentLinkBuilder {
         var value = amount.clampedToNonNegative
         var rounded = Decimal()
         NSDecimalRound(&rounded, &value, 2, .plain)
+        return amountFormatter.string(from: rounded as NSDecimalNumber) ?? "\(rounded)"
+    }
+
+    private static let amountFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.numberStyle = .decimal
         formatter.usesGroupingSeparator = false
         formatter.minimumFractionDigits = 2
         formatter.maximumFractionDigits = 2
-        return formatter.string(from: rounded as NSDecimalNumber) ?? "\(rounded)"
-    }
+        return formatter
+    }()
 
     /// Matches `profiles.handle_lower`, e.g. `@sam`.
     static func profileKey(for handle: String?) -> String? {

@@ -42,22 +42,32 @@ struct CirclesHomeView: View {
                     }
                     .padding(.horizontal)
 
-                    VStack(spacing: 12) {
-                        CreateTableButton {
-                            router.pendingCreateTable = true
+                    HStack(spacing: 12) {
+                        Menu {
+                            Button { router.pendingCreateTable = true } label: {
+                                Label("New table", systemImage: "table.furniture")
+                            }
+                            Button { showNewCircle = true } label: {
+                                Label("New circle", systemImage: "person.3.fill")
+                            }
+                        } label: {
+                            homeActionLabel("Create", systemImage: "plus.circle.fill")
                         }
+                        .accessibilityHint("Create a new table or circle")
 
-                        Button { showJoinTable = true } label: {
-                            Label("Join a table", systemImage: "table.furniture")
-                                .font(.headline)
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(AppTheme.positive)
-                                .foregroundStyle(AppTheme.contrastText)
-                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+                        Menu {
+                            Button { showJoinTable = true } label: {
+                                Label("Join a table", systemImage: "table.furniture")
+                            }
+                            Button { showJoinCircle = true } label: {
+                                Label("Join a circle", systemImage: "person.crop.circle.badge.plus")
+                            }
+                        } label: {
+                            homeActionLabel("Join", systemImage: "arrow.right.circle.fill")
                         }
-                        .buttonStyle(.plain)
+                        .accessibilityHint("Join a table or a circle with an invite code")
                     }
+                    .menuOrder(.fixed)
                     .padding(.horizontal)
 
                     VStack(alignment: .leading, spacing: 8) {
@@ -65,8 +75,11 @@ struct CirclesHomeView: View {
                             .font(.caption2.weight(.bold))
                             .tracking(AppTheme.sectionTracking)
                             .foregroundStyle(AppTheme.muted)
-                        MoneyText(amount: allCirclesNet, currencyCode: preferredCurrencyCode)
-                            .font(.title.weight(.heavy))
+                        MoneyText(
+                            amount: allCirclesNet,
+                            currencyCode: preferredCurrencyCode,
+                            font: .system(.title, design: .rounded).weight(.heavy)
+                        )
                         Text(rateStatusText)
                             .font(.caption)
                             .foregroundStyle(AppTheme.muted)
@@ -109,25 +122,6 @@ struct CirclesHomeView: View {
                         }
                         .padding(.horizontal)
                     }
-
-                    VStack(spacing: 12) {
-                        Button { showJoinCircle = true } label: {
-                            Label("Join with creator invite", systemImage: "link")
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(AppTheme.card)
-                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
-                        }
-                        Button { showNewCircle = true } label: {
-                            Label("New circle", systemImage: "plus.circle")
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(AppTheme.card)
-                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
-                        }
-                    }
-                    .foregroundStyle(AppTheme.text)
-                    .padding(.horizontal)
                 }
                 .padding(.vertical)
             }
@@ -200,6 +194,16 @@ struct CirclesHomeView: View {
                 }
             }
         }
+    }
+
+    private func homeActionLabel(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.headline)
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(AppTheme.positive)
+            .foregroundStyle(AppTheme.contrastText)
+            .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
     }
 
     private var notificationButton: some View {

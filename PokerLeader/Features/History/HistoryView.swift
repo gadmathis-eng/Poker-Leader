@@ -48,7 +48,7 @@ struct HistoryView: View {
                                     lastPlayedText: RelativeDateFormatting.playedAgo(from: circle.lastPlayedAt)
                                 )
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle())
                             .padding(.horizontal)
                         }
                     }

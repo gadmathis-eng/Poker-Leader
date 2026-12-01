@@ -14,7 +14,7 @@ struct CreateTableButton: View {
                 .foregroundStyle(AppTheme.contrastText)
                 .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
         .disabled(isBusy)
         .accessibilityLabel("Create new table")
         .accessibilityHint("Starts a new hosted poker table")

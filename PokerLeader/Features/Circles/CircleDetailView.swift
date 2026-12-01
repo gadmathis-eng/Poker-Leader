@@ -40,7 +40,7 @@ struct CircleDetailView: View {
                                 .foregroundStyle(AppTheme.contrastText)
                                 .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressableButtonStyle())
 
                         SectionHeader(title: "Members")
                         ForEach(circle.members) { member in
@@ -64,11 +64,9 @@ struct CircleDetailView: View {
                                         .foregroundStyle(AppTheme.muted)
                                 }
                                 .foregroundStyle(AppTheme.text)
-                                .padding()
-                                .background(AppTheme.card)
-                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+                                .cardSurface(padding: 16)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle())
                         }
 
                         changeCurrencyButton(for: circle)
@@ -109,7 +107,7 @@ struct CircleDetailView: View {
             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
             .overlay(RoundedRectangle(cornerRadius: AppTheme.cornerRadius).stroke(AppTheme.cardBorder))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle())
     }
 
     private func creatorInviteCard(_ circle: CircleModel) -> some View {
