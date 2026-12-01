@@ -6,6 +6,8 @@ struct SettlementPayment: Identifiable, Equatable {
     let toName: String
     let toInitial: String
     let amount: Decimal
+    var fromHandle: String? = nil
+    var toHandle: String? = nil
 
     var id: String { "\(fromName)|\(toName)|\(amount)" }
 }
@@ -15,16 +17,57 @@ struct PlayerNet: Identifiable {
     let name: String
     let initial: String
     let net: Decimal
+    var handle: String? = nil
 }
 
 enum SettlementService {
-    static func computeNets(players: [SessionPlayerModel]) -> [PlayerNet] {
+    /// `handles` maps a session player's member id to their app handle.
+    static func computeNets(players: [SessionPlayerModel], handles: [UUID: String] = [:]) -> [PlayerNet] {
         players.map { player in
             let out = player.finalOut ?? 0
             let net = out - player.totalIn
-            return PlayerNet(id: player.id, name: player.displayName, initial: player.initial, net: net)
+            return PlayerNet(
+                id: player.id,
+                name: player.displayName,
+                initial: player.initial,
+                net: net,
+                handle: player.memberId.flatMap { handles[$0] }
+            )
         }
         .sorted { $0.net > $1.net }
+    }
+
+    /// App handles for everyone in the session's circle, keyed by member id.
+    /// The current user falls back to their own profile handle.
+    static func memberHandles(for session: SessionModel, preferredHandle: String?) -> [UUID: String] {
+        var handles: [UUID: String] = [:]
+        for member in session.circle?.members ?? [] {
+            let handle = MemberModel.normalizedHandle(member.handle)
+                ?? (member.isCurrentUser ? MemberModel.normalizedHandle(preferredHandle) : nil)
+            if let handle, !MemberModel.isPlaceholderHandle(handle) {
+                handles[member.id] = handle
+            }
+        }
+        return handles
+    }
+
+    /// Fills in handles on saved session payments by matching player names.
+    static func payments(for session: SessionModel, nets: [PlayerNet]) -> [SettlementPayment] {
+        let handleByName = Dictionary(
+            nets.compactMap { net in net.handle.map { (net.name, $0) } },
+            uniquingKeysWith: { first, _ in first }
+        )
+        return session.payments.map {
+            SettlementPayment(
+                fromName: $0.fromName,
+                fromInitial: $0.fromInitial,
+                toName: $0.toName,
+                toInitial: $0.toInitial,
+                amount: $0.amount,
+                fromHandle: handleByName[$0.fromName],
+                toHandle: handleByName[$0.toName]
+            )
+        }
     }
 
     static func potIsBalanced(players: [SessionPlayerModel]) -> (balanced: Bool, totalIn: Decimal, totalOut: Decimal) {
@@ -57,7 +100,8 @@ enum SettlementService {
                 id: seat.id,
                 name: seat.playerName,
                 initial: initial(for: seat.playerName),
-                net: cashOut(for: seat, hand: hand) - seat.boughtInDecimal
+                net: cashOut(for: seat, hand: hand) - seat.boughtInDecimal,
+                handle: seat.handle
             )
         }
         .sorted { $0.net > $1.net }
@@ -72,14 +116,14 @@ enum SettlementService {
     }
 
     static func minimumPayments(nets: [PlayerNet]) -> [SettlementPayment] {
-        var creditors: [(String, String, Decimal)] = []
-        var debtors: [(String, String, Decimal)] = []
+        var creditors: [(String, String, Decimal, String?)] = []
+        var debtors: [(String, String, Decimal, String?)] = []
 
         for net in nets {
             if net.net > 0 {
-                creditors.append((net.name, net.initial, net.net))
+                creditors.append((net.name, net.initial, net.net, net.handle))
             } else if net.net < 0 {
-                debtors.append((net.name, net.initial, abs(net.net)))
+                debtors.append((net.name, net.initial, abs(net.net), net.handle))
             }
         }
 
@@ -98,7 +142,9 @@ enum SettlementService {
                     fromInitial: debtors[di].1,
                     toName: creditors[ci].0,
                     toInitial: creditors[ci].1,
-                    amount: pay
+                    amount: pay,
+                    fromHandle: debtors[di].3,
+                    toHandle: creditors[ci].3
                 ))
             }
             var creditor = creditors[ci]

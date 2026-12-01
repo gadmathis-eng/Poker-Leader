@@ -18,6 +18,10 @@ When you sign in (optional), we receive an account identifier from Supabase Auth
 
 We also store the display name and player handle you choose in the app.
 
+### Payment usernames (optional)
+
+If you add them under Get paid, we store the usernames you enter for PayPal, Venmo, Revolut, Monzo or Cash App, and which one you prefer. We only use them to build payment links for people who owe you after a game. Pot Master does not process payments and never sees your payment accounts, balances or transactions. Payments happen entirely in the provider's own app or website.
+
 ### App data you create
 
 To provide circle and session features, we store data you enter, including:
@@ -59,6 +63,8 @@ We do not sell your personal information.
 ## Sharing With Other Users
 
 When you join or create a circle, other members of that circle can see relevant game data for that circle, such as display names, handles, buy-ins, final stacks, and settlement results. Do not join circles or enter information you do not want shared with that group.
+
+Payment usernames you add under Get paid are visible to other signed-in Pot Master users, so that the people you play with can pay you. They also appear in settlement messages you or other players share. You can remove them at any time by clearing them under Get paid.
 
 ## Third-Party Services
 

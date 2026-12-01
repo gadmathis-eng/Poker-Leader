@@ -5,20 +5,31 @@ import UIKit
 struct SettlementResultsView: View {
     let sessionId: UUID
     @Query private var sessions: [SessionModel]
+    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
     @State private var didCopySettlement = false
+    @State private var paymentProfiles: [String: PaymentProfile] = [:]
 
     private var session: SessionModel? { sessions.first { $0.id == sessionId } }
 
     var body: some View {
         Group {
             if let session {
-                let nets = SettlementService.computeNets(players: session.players)
+                let nets = settlementNets(for: session)
+                let payments = settlementPayments(for: session)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 20) {
                         SectionHeader(title: "Results & settlement")
                         Text("Settle the damage")
                             .font(.title2.bold())
                             .foregroundStyle(AppTheme.text)
+
+                        YouOweCard(
+                            payments: payments,
+                            currencyCode: session.currencyCode,
+                            ownHandle: playerHandle,
+                            linksFor: { links(for: $0, in: session) }
+                        )
 
                         SectionHeader(title: "Net results")
                         ForEach(Array(nets.enumerated()), id: \.element.id) { index, net in
@@ -37,17 +48,13 @@ struct SettlementResultsView: View {
 
                         SectionHeader(title: "Settlements")
 
-                        ForEach(session.payments) { payment in
-                            HStack {
-                                Text("\(payment.fromName) pays \(payment.toName)")
-                                Spacer()
-                                PlayerAvatarView(initial: payment.toInitial, size: 28)
-                                MoneyText(amount: payment.amount, currencyCode: session.currencyCode, showSign: false)
-                            }
-                            .foregroundStyle(AppTheme.text)
-                            .padding()
-                            .background(AppTheme.card)
-                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+                        ForEach(payments) { payment in
+                            SettlementPaymentRow(
+                                payment: payment,
+                                currencyCode: session.currencyCode,
+                                links: links(for: payment, in: session),
+                                isMine: SettlementPaymentProfiles.isSamePlayer(payment.fromHandle, playerHandle)
+                            )
                         }
 
                         SectionHeader(title: "Copy & paste")
@@ -95,28 +102,46 @@ struct SettlementResultsView: View {
                     .padding()
                 }
                 .background(AppTheme.background)
+                .task(id: payments.map(\.id) + [storedPaymentProfile]) {
+                    paymentProfiles = await SettlementPaymentProfiles.load(
+                        for: payments,
+                        ownHandle: playerHandle,
+                        ownProfileJSON: storedPaymentProfile
+                    )
+                }
             } else {
                 ContentUnavailableView("Session not found", systemImage: "exclamationmark.circle")
             }
         }
     }
 
-    private func settlementMessage(for session: SessionModel) -> String {
-        let nets = SettlementService.computeNets(players: session.players)
-        let payments = settlementPayments(for: session)
-        return WhatsAppMessageBuilder.settlementMessage(session: session, nets: nets, payments: payments)
+    private func settlementNets(for session: SessionModel) -> [PlayerNet] {
+        SettlementService.computeNets(
+            players: session.players,
+            handles: SettlementService.memberHandles(for: session, preferredHandle: playerHandle)
+        )
     }
 
     private func settlementPayments(for session: SessionModel) -> [SettlementPayment] {
-        session.payments.map {
-            SettlementPayment(
-                fromName: $0.fromName,
-                fromInitial: $0.fromInitial,
-                toName: $0.toName,
-                toInitial: $0.toInitial,
-                amount: $0.amount
-            )
-        }
+        SettlementService.payments(for: session, nets: settlementNets(for: session))
+    }
+
+    private func links(for payment: SettlementPayment, in session: SessionModel) -> [PaymentLink] {
+        PaymentLinkBuilder.links(
+            for: SettlementPaymentProfiles.profile(for: payment.toHandle, in: paymentProfiles),
+            amount: payment.amount,
+            currencyCode: session.currencyCode,
+            note: session.title
+        )
+    }
+
+    private func settlementMessage(for session: SessionModel) -> String {
+        WhatsAppMessageBuilder.settlementMessage(
+            session: session,
+            nets: settlementNets(for: session),
+            payments: settlementPayments(for: session),
+            paymentProfiles: paymentProfiles
+        )
     }
 
     private func copySettlement(for session: SessionModel) {

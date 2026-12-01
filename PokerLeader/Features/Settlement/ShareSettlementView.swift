@@ -8,17 +8,26 @@ struct ShareSettlementView: View {
 
     @State private var didCopySettlement = false
     @State private var didCopyAppLink = false
+    @State private var paymentProfiles: [String: PaymentProfile] = [:]
+    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
 
     private var session: SessionModel? { sessions.first { $0.id == sessionId } }
 
     var body: some View {
         Group {
             if let session {
-                let nets = SettlementService.computeNets(players: session.players)
-                let payments = session.payments.map {
-                    SettlementPayment(fromName: $0.fromName, fromInitial: $0.fromInitial, toName: $0.toName, toInitial: $0.toInitial, amount: $0.amount)
-                }
-                let message = WhatsAppMessageBuilder.settlementMessage(session: session, nets: nets, payments: payments)
+                let nets = SettlementService.computeNets(
+                    players: session.players,
+                    handles: SettlementService.memberHandles(for: session, preferredHandle: playerHandle)
+                )
+                let payments = SettlementService.payments(for: session, nets: nets)
+                let message = WhatsAppMessageBuilder.settlementMessage(
+                    session: session,
+                    nets: nets,
+                    payments: payments,
+                    paymentProfiles: paymentProfiles
+                )
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -128,6 +137,13 @@ struct ShareSettlementView: View {
                     .padding()
                 }
                 .background(AppTheme.background)
+                .task(id: payments.map(\.id) + [storedPaymentProfile]) {
+                    paymentProfiles = await SettlementPaymentProfiles.load(
+                        for: payments,
+                        ownHandle: playerHandle,
+                        ownProfileJSON: storedPaymentProfile
+                    )
+                }
             } else {
                 ContentUnavailableView("Session not found", systemImage: "exclamationmark.circle")
             }

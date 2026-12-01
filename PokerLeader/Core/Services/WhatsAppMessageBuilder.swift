@@ -1,20 +1,28 @@
 import Foundation
 
 enum WhatsAppMessageBuilder {
-    static func settlementMessage(session: SessionModel, nets: [PlayerNet], payments: [SettlementPayment]) -> String {
+    static func settlementMessage(
+        session: SessionModel,
+        nets: [PlayerNet],
+        payments: [SettlementPayment],
+        paymentProfiles: [String: PaymentProfile] = [:]
+    ) -> String {
         tableSettlementMessage(
             title: session.title,
             currencyCode: session.currencyCode,
             nets: nets,
-            payments: payments
+            payments: payments,
+            paymentProfiles: paymentProfiles
         )
     }
 
+    /// `paymentProfiles` is keyed by `PaymentLinkBuilder.profileKey(for:)`.
     static func tableSettlementMessage(
         title: String,
         currencyCode: String,
         nets: [PlayerNet],
-        payments: [SettlementPayment]
+        payments: [SettlementPayment],
+        paymentProfiles: [String: PaymentProfile] = [:]
     ) -> String {
         var lines = ["♠ \(title) — Who owes who", ""]
         for net in nets {
@@ -29,6 +37,15 @@ enum WhatsAppMessageBuilder {
                 lines.append(
                     "\(payment.fromName) owes \(payment.toName) \(MoneyFormatting.plain(payment.amount, currencyCode: currencyCode))"
                 )
+                let profile = PaymentLinkBuilder.profileKey(for: payment.toHandle).flatMap { paymentProfiles[$0] }
+                if let link = PaymentLinkBuilder.links(
+                    for: profile,
+                    amount: payment.amount,
+                    currencyCode: currencyCode,
+                    note: title
+                ).first {
+                    lines.append("   Pay: \(link.displayText)")
+                }
             }
         }
         return lines.joined(separator: "\n")

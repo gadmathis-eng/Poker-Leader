@@ -236,6 +236,47 @@ final class SupabaseSyncService {
         }
     }
 
+    func updatePaymentProfile(_ profile: PaymentProfile) async throws {
+        let userId = try await ensureReady()
+        let client = try SupabaseBootstrap.requireClient()
+        try await client
+            .from("profiles")
+            .update(
+                ProfilePaymentUpdate(
+                    paymentHandles: profile.isEmpty ? nil : profile.rawHandles,
+                    preferredPayment: profile.preferred?.rawValue,
+                    updatedAt: .now
+                )
+            )
+            .eq("id", value: userId)
+            .execute()
+    }
+
+    /// Payment usernames for the given app handles, keyed by
+    /// `PaymentLinkBuilder.profileKey(for:)`. Players without any are left out.
+    func fetchPaymentProfiles(handles: [String]) async throws -> [String: PaymentProfile] {
+        _ = try await ensureReady()
+        let keys = Array(Set(handles.compactMap(PaymentLinkBuilder.profileKey(for:))))
+        guard !keys.isEmpty else { return [:] }
+
+        let client = try SupabaseBootstrap.requireClient()
+        let rows: [ProfilePaymentRow] = try await client
+            .from("profiles")
+            .select("handle_lower, payment_handles, preferred_payment")
+            .in("handle_lower", values: keys)
+            .execute()
+            .value
+
+        var profiles: [String: PaymentProfile] = [:]
+        for row in rows {
+            let profile = PaymentProfile(rawHandles: row.paymentHandles, preferred: row.preferredPayment)
+            if !profile.isEmpty {
+                profiles[row.handleLower] = profile
+            }
+        }
+        return profiles
+    }
+
     func isDisplayNameTaken(_ displayName: String, excludingCurrentUser: Bool = true) async throws -> Bool {
         _ = try await ensureReady()
         let cleanedDisplayName = DisplayNameService.normalized(displayName)
@@ -829,6 +870,37 @@ private struct ProfileLegacyUpsertRow: Encodable {
         case handleLower = "handle_lower"
         case displayName = "display_name"
         case updatedAt = "updated_at"
+    }
+}
+
+private struct ProfilePaymentRow: Decodable {
+    let handleLower: String
+    let paymentHandles: [String: String]?
+    let preferredPayment: String?
+
+    enum CodingKeys: String, CodingKey {
+        case handleLower = "handle_lower"
+        case paymentHandles = "payment_handles"
+        case preferredPayment = "preferred_payment"
+    }
+}
+
+private struct ProfilePaymentUpdate: Encodable {
+    let paymentHandles: [String: String]?
+    let preferredPayment: String?
+    let updatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case paymentHandles = "payment_handles"
+        case preferredPayment = "preferred_payment"
+        case updatedAt = "updated_at"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(paymentHandles, forKey: .paymentHandles)
+        try container.encode(preferredPayment, forKey: .preferredPayment)
+        try container.encode(updatedAt, forKey: .updatedAt)
     }
 }
 

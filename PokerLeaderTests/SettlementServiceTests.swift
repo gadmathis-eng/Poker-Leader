@@ -113,19 +113,66 @@ final class SettlementServiceTests: XCTestCase {
         XCTAssertTrue(message.contains("Ben -£10"))
     }
 
+    func testTablePaymentsCarryHandles() {
+        let seats = [
+            seat(1, name: "Ana", key: "ana", amount: "30", boughtIn: "20", isHost: true, handle: "@ana"),
+            seat(2, name: "Ben", key: "ben", amount: "10", boughtIn: "20", handle: "@ben")
+        ]
+
+        let payments = SettlementService.minimumPayments(seats: seats)
+        XCTAssertEqual(payments.count, 1)
+        XCTAssertEqual(payments[0].fromHandle, "@ben")
+        XCTAssertEqual(payments[0].toHandle, "@ana")
+    }
+
+    func testSettlementMessageIncludesPayLinkForRecipient() {
+        let nets = [
+            PlayerNet(id: UUID(), name: "Ana", initial: "A", net: 10, handle: "@Ana"),
+            PlayerNet(id: UUID(), name: "Ben", initial: "B", net: -10, handle: "@ben")
+        ]
+        let payments = SettlementService.minimumPayments(nets: nets)
+        let message = WhatsAppMessageBuilder.tableSettlementMessage(
+            title: "Friday",
+            currencyCode: "GBP",
+            nets: nets,
+            payments: payments,
+            paymentProfiles: ["@ana": PaymentProfile(handles: [.monzo: "ana"], preferred: .monzo)]
+        )
+
+        XCTAssertTrue(message.contains("Ben owes Ana £10"))
+        XCTAssertTrue(message.contains("Pay: monzo.me/ana/10.00?d=Friday"))
+    }
+
+    func testSettlementMessageSkipsPayLinkWhenNoneFitsTheCurrency() {
+        let nets = [
+            PlayerNet(id: UUID(), name: "Ana", initial: "A", net: 10, handle: "@ana"),
+            PlayerNet(id: UUID(), name: "Ben", initial: "B", net: -10, handle: "@ben")
+        ]
+        let message = WhatsAppMessageBuilder.tableSettlementMessage(
+            title: "Friday",
+            currencyCode: "EUR",
+            nets: nets,
+            payments: SettlementService.minimumPayments(nets: nets),
+            paymentProfiles: ["@ana": PaymentProfile(handles: [.venmo: "ana"])]
+        )
+
+        XCTAssertFalse(message.contains("Pay:"))
+    }
+
     private func seat(
         _ number: Int,
         name: String,
         key: String,
         amount: String,
         boughtIn: String,
-        isHost: Bool = false
+        isHost: Bool = false,
+        handle: String? = nil
     ) -> SharedTableSeat {
         SharedTableSeat(
             id: UUID(),
             seatNumber: number,
             playerName: name,
-            handle: nil,
+            handle: handle,
             playerKey: key,
             amount: amount,
             boughtIn: boughtIn,

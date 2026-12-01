@@ -18,7 +18,9 @@ struct ProfileSettingsView: View {
     @AppStorage("preferredCurrencyCode") private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @State private var showProfileControls = false
     @State private var settingsInitialTab: SettingsTab = .profile
+    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
     @State private var showAddFriend = false
+    @State private var showGetPaid = false
     @State private var showSignIn = false
     @State private var authManager = SupabaseAuthManager.shared
     @State private var rateStatusText = ExchangeRateService.shared.rateStatusText
@@ -99,6 +101,43 @@ struct ProfileSettingsView: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(AppTheme.text)
                                 Text(preferredCurrencyLabel)
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.muted)
+                            }
+
+                            Spacer()
+
+                            Image(systemName: "chevron.right")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(AppTheme.muted)
+                        }
+                        .padding()
+                        .background(AppTheme.card)
+                        .foregroundStyle(AppTheme.text)
+                        .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: AppTheme.cornerRadius)
+                                .stroke(AppTheme.cardBorder)
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        showGetPaid = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "banknote")
+                                .font(.headline.weight(.bold))
+                                .frame(width: 36, height: 36)
+                                .background(AppTheme.background)
+                                .foregroundStyle(AppTheme.text)
+                                .clipShape(Circle())
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Get paid")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(AppTheme.text)
+                                Text(getPaidLabel)
                                     .font(.caption)
                                     .foregroundStyle(AppTheme.muted)
                             }
@@ -211,6 +250,11 @@ struct ProfileSettingsView: View {
                     settingsInitialTab = .profile
                 }
             }
+            .sheet(isPresented: $showGetPaid) {
+                GetPaidSheet()
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
             .sheet(isPresented: $showAddFriend) {
                 AddFriendSheet()
                     .presentationDetents([.medium])
@@ -255,6 +299,19 @@ struct ProfileSettingsView: View {
             handle: handle,
             displayName: profileDisplayName
         )
+
+        let paymentProfile = PaymentProfileStorage.decode(storedPaymentProfile)
+        if !paymentProfile.isEmpty {
+            try? await SupabaseSyncService.shared.updatePaymentProfile(paymentProfile)
+        }
+    }
+
+    private var getPaidLabel: String {
+        let providers = PaymentProvider.allCases.filter {
+            PaymentProfileStorage.decode(storedPaymentProfile).handles[$0] != nil
+        }
+        guard !providers.isEmpty else { return "Add PayPal, Venmo, Revolut, Monzo or Cash App" }
+        return providers.map(\.displayName).joined(separator: " · ")
     }
 
     private var profileHeader: some View {

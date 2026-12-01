@@ -10,7 +10,10 @@ struct TableSettlementSheet: View {
     let hand: SharedTableHand?
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
     @State private var didCopy = false
+    @State private var paymentProfiles: [String: PaymentProfile] = [:]
 
     private var nets: [PlayerNet] {
         SettlementService.computeNets(seats: seats, hand: hand)
@@ -58,22 +61,21 @@ struct TableSettlementSheet: View {
                             .background(AppTheme.card)
                             .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
                     } else {
+                        YouOweCard(
+                            payments: payments,
+                            currencyCode: currencyCode,
+                            ownHandle: playerHandle,
+                            linksFor: links(for:)
+                        )
+
                         SectionHeader(title: "Who owes who")
                         ForEach(payments) { payment in
-                            HStack {
-                                Text("\(payment.fromName) owes \(payment.toName)")
-                                Spacer()
-                                PlayerAvatarView(initial: payment.toInitial, size: 28)
-                                MoneyText(
-                                    amount: payment.amount,
-                                    currencyCode: currencyCode,
-                                    showSign: false
-                                )
-                            }
-                            .foregroundStyle(AppTheme.text)
-                            .padding()
-                            .background(AppTheme.card)
-                            .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+                            SettlementPaymentRow(
+                                payment: payment,
+                                currencyCode: currencyCode,
+                                links: links(for: payment),
+                                isMine: SettlementPaymentProfiles.isSamePlayer(payment.fromHandle, playerHandle)
+                            )
                         }
                     }
 
@@ -145,7 +147,23 @@ struct TableSettlementSheet: View {
                     Button("Close") { dismiss() }
                 }
             }
+            .task(id: payments.map(\.id) + [storedPaymentProfile]) {
+                paymentProfiles = await SettlementPaymentProfiles.load(
+                    for: payments,
+                    ownHandle: playerHandle,
+                    ownProfileJSON: storedPaymentProfile
+                )
+            }
         }
+    }
+
+    private func links(for payment: SettlementPayment) -> [PaymentLink] {
+        PaymentLinkBuilder.links(
+            for: SettlementPaymentProfiles.profile(for: payment.toHandle, in: paymentProfiles),
+            amount: payment.amount,
+            currencyCode: currencyCode,
+            note: title
+        )
     }
 
     private var settlementMessage: String {
@@ -153,7 +171,8 @@ struct TableSettlementSheet: View {
             title: title,
             currencyCode: currencyCode,
             nets: nets,
-            payments: payments
+            payments: payments,
+            paymentProfiles: paymentProfiles
         )
     }
 
