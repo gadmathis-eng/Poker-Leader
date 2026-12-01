@@ -1,7 +1,7 @@
 import Foundation
 
 enum CircleInviteDeepLink {
-    static let scheme = "com.mathisgad.pokerleader"
+    static let scheme = "com.potmaster.app"
 
     static func url(forInviteCode code: String) -> URL {
         let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()

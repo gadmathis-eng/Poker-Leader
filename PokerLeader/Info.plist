@@ -17,10 +17,10 @@
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
 			<key>CFBundleURLName</key>
-			<string>com.mathisgad.pokerleader.auth</string>
+			<string>com.potmaster.app.auth</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.mathisgad.pokerleader</string>
+				<string>com.potmaster.app</string>
 			</array>
 		</dict>
 	</array>

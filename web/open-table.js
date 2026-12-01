@@ -15,7 +15,7 @@
   }
 
   function appUrl(code) {
-    return "com.mathisgad.pokerleader://table/" + encodeURIComponent(code);
+    return "com.potmaster.app://table/" + encodeURIComponent(code);
   }
 
   function openApp() {

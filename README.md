@@ -19,7 +19,7 @@ xcrun simctl list devices available
 | Path | `~/Projects/PokerLeader/` |
 | Target | `PokerLeader` |
 | Display name | Pot Master |
-| Bundle ID | `com.mathisgad.pokerleader` |
+| Bundle ID | `com.potmaster.app` |
 | Deployment | iOS 17.0+ |
 
 ## Open & run
@@ -90,7 +90,7 @@ Enable these in Supabase **Authentication → Providers**:
 
 - **Email** — for one-time passcode sign-in (edit the Magic Link email template to include `{{ .Token }}` so users receive a 6-digit code)
 - **Apple** — for Sign in with Apple (add your Apple Services ID in Supabase; enable the capability in Xcode)
-- **Google** — for Sign in with Google (create OAuth credentials in [Google Cloud Console](https://console.cloud.google.com/), add the client ID and secret in Supabase, and add `com.mathisgad.pokerleader://auth-callback` under **Authentication → URL Configuration → Redirect URLs**)
+- **Google** — for Sign in with Google (create OAuth credentials in [Google Cloud Console](https://console.cloud.google.com/), add the client ID and secret in Supabase, and add `com.potmaster.app://auth-callback` under **Authentication → URL Configuration → Redirect URLs**)
 
 In Xcode, enable **Sign in with Apple** under **Signing & Capabilities** for the PokerLeader target (entitlements file included).
 

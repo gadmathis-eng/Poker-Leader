@@ -200,6 +200,24 @@ final class SupabaseSyncService {
             .execute()
     }
 
+    func deleteMembers(ids: [UUID], circleId: UUID, memberCount: Int) async throws {
+        guard !ids.isEmpty else { return }
+        _ = try await ensureReady()
+        let client = try SupabaseBootstrap.requireClient()
+        for id in ids {
+            try await client
+                .from("circle_members")
+                .delete()
+                .eq("id", value: id.uuidString)
+                .execute()
+        }
+        try await client
+            .from("circles")
+            .update(CircleSummaryUpdate(memberCount: memberCount, updatedAt: .now))
+            .eq("id", value: circleId.uuidString)
+            .execute()
+    }
+
     func deleteCurrentUserAccount() async throws {
         _ = try await ensureReady()
         let client = try SupabaseBootstrap.requireClient()

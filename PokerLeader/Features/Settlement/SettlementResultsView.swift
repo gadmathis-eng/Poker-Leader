@@ -4,6 +4,7 @@ import UIKit
 
 struct SettlementResultsView: View {
     let sessionId: UUID
+    @Environment(AppRouter.self) private var router
     @Query private var sessions: [SessionModel]
     @AppStorage("playerHandle") private var playerHandle = "@yourname"
     @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
@@ -31,7 +32,6 @@ struct SettlementResultsView: View {
                             linksFor: { links(for: $0, in: session) }
                         )
 
-                        SectionHeader(title: "Net results")
                         ForEach(Array(nets.enumerated()), id: \.element.id) { index, net in
                             HStack {
                                 Text("\(index + 1)")
@@ -57,7 +57,6 @@ struct SettlementResultsView: View {
                             )
                         }
 
-                        SectionHeader(title: "Copy & paste")
                         Text(settlementMessage(for: session))
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(AppTheme.text)
@@ -98,10 +97,25 @@ struct SettlementResultsView: View {
                                 .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
                             }
                         }
+
+                        Button(action: router.popToRoot) {
+                            Text("Done")
+                                .frame(maxWidth: .infinity)
+                                .padding()
+                                .background(AppTheme.positive)
+                                .foregroundStyle(AppTheme.contrastText)
+                                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+                        }
                     }
                     .padding()
                 }
                 .background(AppTheme.background)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", action: router.popToRoot)
+                    }
+                }
                 .task(id: payments.map(\.id) + [storedPaymentProfile]) {
                     paymentProfiles = await SettlementPaymentProfiles.load(
                         for: payments,

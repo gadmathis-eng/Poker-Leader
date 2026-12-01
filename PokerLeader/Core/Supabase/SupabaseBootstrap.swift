@@ -4,7 +4,7 @@ import Supabase
 enum SupabaseBootstrap {
     static let missingConfigurationMessage = "Add Supabase.plist with your project URL and anon key to enable cloud sync."
 
-    static let authRedirectURL = URL(string: "com.mathisgad.pokerleader://auth-callback")!
+    static let authRedirectURL = URL(string: "com.potmaster.app://auth-callback")!
 
     private(set) static var client: SupabaseClient?
 

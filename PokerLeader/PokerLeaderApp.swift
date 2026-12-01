@@ -24,6 +24,7 @@ struct PokerLeaderApp: App {
                 .onAppear {
                     SampleDataSeeder.seedIfNeeded(context: container.mainContext)
                     migratePlayerNicknames(context: container.mainContext)
+                    CircleRepository(context: container.mainContext).removeLocalPlaceholderDuplicates()
                     Task {
                         await SupabaseAuthManager.shared.refreshSession()
                         await ExchangeRateService.shared.refreshIfNeeded()

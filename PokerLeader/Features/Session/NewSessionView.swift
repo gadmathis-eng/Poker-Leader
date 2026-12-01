@@ -316,7 +316,7 @@ struct NewSessionView: View {
             )
         } else {
             title = circle.name
-            selectedMemberIds = Set(circle.members.filter { $0.initial != "D" }.map(\.id))
+            selectedMemberIds = Set(circle.members.map(\.id))
             buyInText = decimalText(circle.defaultBuyIn)
             currencyCode = circle.currencyCode
             playerMoneyTexts = Dictionary(uniqueKeysWithValues: selectedMemberIds.map { ($0, "0") })

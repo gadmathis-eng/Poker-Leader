@@ -10,7 +10,7 @@ final class TableInviteDeepLinkTests: XCTestCase {
     }
 
     func testParsesCustomSchemeTableLink() {
-        let url = URL(string: "com.mathisgad.pokerleader://table/ab12cd")!
+        let url = URL(string: "com.potmaster.app://table/ab12cd")!
         XCTAssertEqual(TableInviteDeepLink.inviteCode(from: url), "AB12CD")
     }
 
@@ -40,7 +40,7 @@ final class TableInviteDeepLinkTests: XCTestCase {
     }
 
     func testIgnoresCircleInviteLinks() {
-        let url = URL(string: "com.mathisgad.pokerleader://join/ABC123")!
+        let url = URL(string: "com.potmaster.app://join/ABC123")!
         XCTAssertNil(TableInviteDeepLink.inviteCode(from: url))
     }
 

@@ -177,6 +177,35 @@ final class CircleRepository {
         return circle
     }
 
+    func removeLocalPlaceholderDuplicates() {
+        guard let circles = try? fetchAll() else { return }
+        var removedByCircle: [(UUID, [UUID], Int)] = []
+
+        let displayName = UserDefaults.standard.string(forKey: "displayName") ?? "Your name"
+        let handle = UserDefaults.standard.string(forKey: "playerHandle")
+
+        for circle in circles {
+            claimRealMemberIfPlaceholderIsCurrent(in: circle, displayName: displayName, handle: handle)
+            let removedIds = removePlaceholderDuplicates(from: circle)
+            guard !removedIds.isEmpty else { continue }
+            circle.memberCount = circle.members.count
+            removedByCircle.append((circle.id, removedIds, circle.members.count))
+        }
+
+        guard !removedByCircle.isEmpty else { return }
+        try? context.save()
+
+        for (circleId, memberIds, memberCount) in removedByCircle {
+            Task {
+                try? await SupabaseSyncService.shared.deleteMembers(
+                    ids: memberIds,
+                    circleId: circleId,
+                    memberCount: memberCount
+                )
+            }
+        }
+    }
+
     func syncFromCloud(displayName: String, playerHandle: String) async throws {
         let snapshots = try await SupabaseSyncService.shared.fetchCirclesForCurrentUser()
         let deletedIds = DeletedCirclesStore.deletedIds
@@ -225,14 +254,16 @@ final class CircleRepository {
                 sessions: []
             ),
             fallbackDisplayName: "Your name",
-            fallbackHandle: nil
+            fallbackHandle: nil,
+            addsMissingCurrentUser: false
         )
     }
 
     private func upsertLocalCircle(
         from snapshot: CloudCirclePullSnapshot,
         fallbackDisplayName: String,
-        fallbackHandle: String?
+        fallbackHandle: String?,
+        addsMissingCurrentUser: Bool = true
     ) -> CircleModel {
         let snapshotId = snapshot.id
         let descriptor = FetchDescriptor<CircleModel>(predicate: #Predicate { $0.id == snapshotId })
@@ -287,20 +318,39 @@ final class CircleRepository {
             context.insert(member)
         }
 
-        if !circle.members.contains(where: \.isCurrentUser) {
-            let cleanedName = fallbackDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let member = MemberModel(
-                displayName: cleanedName,
-                initial: Self.initial(for: cleanedName),
-                handle: Self.normalizedHandle(fallbackHandle),
-                isCurrentUser: true
-            )
-            member.circle = circle
-            circle.members.append(member)
-            context.insert(member)
+        let cleanedName = fallbackDisplayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if addsMissingCurrentUser, !circle.members.contains(where: \.isCurrentUser) {
+            if let existing = circle.members.first(where: {
+                Self.matchesSignedInUser($0, displayName: cleanedName, handle: fallbackHandle)
+            }) {
+                existing.isCurrentUser = true
+            } else {
+                let member = MemberModel(
+                    displayName: cleanedName,
+                    initial: Self.initial(for: cleanedName),
+                    handle: Self.normalizedHandle(fallbackHandle),
+                    isCurrentUser: true
+                )
+                member.circle = circle
+                circle.members.append(member)
+                context.insert(member)
+            }
         }
 
-        circle.memberCount = max(circle.memberCount, circle.members.count)
+        claimRealMemberIfPlaceholderIsCurrent(in: circle, displayName: cleanedName, handle: fallbackHandle)
+        let removedMemberIds = removePlaceholderDuplicates(from: circle)
+        circle.memberCount = circle.members.count
+        if !removedMemberIds.isEmpty {
+            let circleId = circle.id
+            let memberCount = circle.members.count
+            Task {
+                try? await SupabaseSyncService.shared.deleteMembers(
+                    ids: removedMemberIds,
+                    circleId: circleId,
+                    memberCount: memberCount
+                )
+            }
+        }
 
         for remoteSession in snapshot.sessions {
             upsertLocalSession(remoteSession, in: circle)
@@ -390,6 +440,60 @@ final class CircleRepository {
 
     static func initial(for displayName: String) -> String {
         displayName.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "Y"
+    }
+
+    /// A placeholder "Your name" row is created when sync does not recognize the
+    /// signed-in player who is already in the circle. Drop that extra row when a
+    /// real current-user member is already present.
+    static func duplicatePlaceholderMembers(in members: [MemberModel]) -> [MemberModel] {
+        let hasRealCurrentUser = members.contains { member in
+            member.isCurrentUser && !MemberModel.isPlaceholderName(member.displayName)
+        }
+        guard hasRealCurrentUser else { return [] }
+        return members.filter { MemberModel.isPlaceholderName($0.displayName) }
+    }
+
+    static func matchesSignedInUser(_ member: MemberModel, displayName: String, handle: String?) -> Bool {
+        let cleanedName = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !MemberModel.isPlaceholderName(cleanedName),
+           member.displayName.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(cleanedName) == .orderedSame {
+            return true
+        }
+
+        guard let signedInHandle = normalizedHandle(handle)?.lowercased(),
+              !MemberModel.isPlaceholderHandle(signedInHandle) else {
+            return false
+        }
+        return normalizedHandle(member.handle)?.lowercased() == signedInHandle
+    }
+
+    private func claimRealMemberIfPlaceholderIsCurrent(in circle: CircleModel, displayName: String, handle: String?) {
+        let placeholders = circle.members.filter { member in
+            member.isCurrentUser && MemberModel.isPlaceholderName(member.displayName)
+        }
+        guard !placeholders.isEmpty else { return }
+        guard let realMember = circle.members.first(where: { member in
+            !MemberModel.isPlaceholderName(member.displayName)
+                && (member.isCurrentUser || Self.matchesSignedInUser(member, displayName: displayName, handle: handle))
+        }) else { return }
+
+        for placeholder in placeholders {
+            placeholder.isCurrentUser = false
+        }
+        realMember.isCurrentUser = true
+    }
+
+    @discardableResult
+    private func removePlaceholderDuplicates(from circle: CircleModel) -> [UUID] {
+        let duplicates = Self.duplicatePlaceholderMembers(in: circle.members)
+        guard !duplicates.isEmpty else { return [] }
+
+        let duplicateIds = Set(duplicates.map(\.id))
+        for member in duplicates {
+            context.delete(member)
+        }
+        circle.members.removeAll { duplicateIds.contains($0.id) }
+        return Array(duplicateIds)
     }
 
     static func normalizedHandle(_ handle: String?) -> String? {
