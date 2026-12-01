@@ -35,8 +35,8 @@ enum AccountSessionCoordinator {
 
         guard let profile = try? await SupabaseSyncService.shared.fetchCurrentUserProfile() else { return }
 
-        UserDefaults.standard.set(profile.displayName, forKey: "displayName")
-        UserDefaults.standard.set(profile.handle, forKey: "playerHandle")
+        UserDefaults.standard.set(profile.displayName, forKey: SettingsKey.displayName)
+        UserDefaults.standard.set(profile.handle, forKey: SettingsKey.playerHandle)
     }
 
     private static func clearLocalData(context: ModelContext) {
@@ -54,8 +54,8 @@ enum AccountSessionCoordinator {
     }
 
     private static func resetProfileDefaults() {
-        UserDefaults.standard.set("Your name", forKey: "displayName")
-        UserDefaults.standard.set("@yourname", forKey: "playerHandle")
+        UserDefaults.standard.set(MemberModel.placeholderName, forKey: SettingsKey.displayName)
+        UserDefaults.standard.set(MemberModel.placeholderHandle, forKey: SettingsKey.playerHandle)
     }
 
     private static func clearAccountStores() {
@@ -63,6 +63,6 @@ enum AccountSessionCoordinator {
         CircleCreatorStore.clearAll()
         CircleOrderStore.clearAll()
         TableOrderStore.clearAll()
-        UserDefaults.standard.removeObject(forKey: "dismissedNotificationKeys")
+        UserDefaults.standard.removeObject(forKey: SettingsKey.dismissedNotificationKeys)
     }
 }

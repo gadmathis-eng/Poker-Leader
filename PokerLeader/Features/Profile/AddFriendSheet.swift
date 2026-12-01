@@ -4,8 +4,8 @@ import SwiftUI
 struct AddFriendSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
 
     @State private var nickname = ""
     @State private var errorMessage: String?

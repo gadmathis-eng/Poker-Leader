@@ -26,10 +26,6 @@ enum CircleInviteDeepLink {
         return nil
     }
 
-    static func url(forSettlement sessionId: UUID) -> URL {
-        URL(string: "\(scheme)://settlement/\(sessionId.uuidString.lowercased())")!
-    }
-
     static func settlementSessionId(from url: URL) -> UUID? {
         guard url.scheme?.caseInsensitiveCompare(scheme) == .orderedSame else { return nil }
         guard url.host?.lowercased() == "settlement" else { return nil }
@@ -76,19 +72,6 @@ enum CircleInviteSharing {
         Tap to join: \(link)
 
         Or use invite code: \(circle.shortCode)
-        """
-    }
-}
-
-enum SettlementSharing {
-    static func appURL(for sessionId: UUID) -> URL {
-        CircleInviteDeepLink.url(forSettlement: sessionId)
-    }
-
-    static func appLinkMessage(for sessionId: UUID) -> String {
-        """
-        Open in Pot Master:
-        \(appURL(for: sessionId).absoluteString)
         """
     }
 }

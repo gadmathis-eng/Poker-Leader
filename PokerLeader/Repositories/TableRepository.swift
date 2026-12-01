@@ -211,6 +211,18 @@ final class TableRepository {
         }
     }
 
+    /// Live tables hosted by people in your circles, so you can sit down
+    /// without being sent a code. Empty when cloud sync is off or signed out.
+    func circleLiveTables() async throws -> [CloudOpenTableSnapshot] {
+        guard SupabaseBootstrap.isConfigured, SupabaseAuthManager.shared.isSignedIn else { return [] }
+        do {
+            return try await SupabaseSyncService.shared.fetchCircleLiveTables()
+                .filter { $0.hostPlayerKey != localPlayerKey }
+        } catch {
+            throw TableRepositoryError.wrapping(error)
+        }
+    }
+
     func occupySeat(
         on table: OpenTableModel,
         seatNumber: Int,
@@ -259,16 +271,6 @@ final class TableRepository {
     /// moves between hands.
     func isDealtIn(_ table: OpenTableModel) -> Bool {
         table.hand?.seat(forPlayerKey: localPlayerKey) != nil
-    }
-
-    func updateLocalAmount(on table: OpenTableModel, amount: Decimal) {
-        guard !isDealtIn(table) else { return }
-        var seats = table.seats
-        guard let index = seats.firstIndex(where: { $0.playerKey == localPlayerKey }) else { return }
-        seats[index].amount = NSDecimalNumber(decimal: amount.clampedToNonNegative).stringValue
-        table.seats = seats
-        try? context.save()
-        publishLocalSeat(on: table)
     }
 
     /// More money on the table for the player using this phone. A stack that is

@@ -2,7 +2,6 @@ import Foundation
 
 enum TableInviteDeepLink {
     static let httpsHost = "potmaster.app"
-    static let webBaseURL = URL(string: "https://potmaster.app")!
     static let codeLength = 6
 
     static func webURL(forInviteCode code: String) -> URL {

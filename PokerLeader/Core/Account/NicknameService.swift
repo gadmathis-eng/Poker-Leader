@@ -56,28 +56,6 @@ enum NicknameService {
         return MemberModel.generatedUniqueHandle(for: displayName, existingHandles: localHandles)
     }
 
-    static func generateAvailable(
-        for displayName: String,
-        in context: ModelContext,
-        excludingCurrentUser: Bool = true
-    ) async -> String {
-        let base = MemberModel.handleBase(for: displayName)
-        let localHandles = localReservedHandles(in: context, excludingCurrentUser: excludingCurrentUser)
-
-        for suffix in 0..<100 {
-            let candidate = suffix == 0 ? "@\(base)" : "@\(base)\(suffix + 1)"
-            if localHandles.contains(where: { $0.lowercased() == candidate.lowercased() }) {
-                continue
-            }
-            if await isNicknameTaken(candidate, in: context, excludingCurrentUser: excludingCurrentUser) {
-                continue
-            }
-            return candidate
-        }
-
-        return MemberModel.generatedUniqueHandle(for: displayName, existingHandles: localHandles)
-    }
-
     static func validateAvailable(
         _ handle: String,
         in context: ModelContext,

@@ -4,15 +4,13 @@ import SwiftData
 @MainActor
 enum CloudSyncCoordinator {
     static func restoreAccountAndSync(context: ModelContext) async {
-        guard SupabaseBootstrap.isConfigured else { return }
-        await SupabaseAuthManager.shared.refreshSession()
-        guard SupabaseAuthManager.shared.isSignedIn else { return }
+        guard await isSignedIn() else { return }
 
         await AccountSessionCoordinator.restoreProfileFromCloudIfAvailable()
 
-        let displayName = UserDefaults.standard.string(forKey: "displayName") ?? "Your name"
-        let playerHandle = UserDefaults.standard.string(forKey: "playerHandle") ?? "@yourname"
-        await syncAll(context: context, displayName: displayName, playerHandle: playerHandle)
+        let displayName = UserDefaults.standard.string(forKey: SettingsKey.displayName) ?? MemberModel.placeholderName
+        let playerHandle = UserDefaults.standard.string(forKey: SettingsKey.playerHandle) ?? MemberModel.placeholderHandle
+        await pull(context: context, displayName: displayName, playerHandle: playerHandle)
     }
 
     static func syncAll(
@@ -20,10 +18,21 @@ enum CloudSyncCoordinator {
         displayName: String,
         playerHandle: String
     ) async {
-        guard SupabaseBootstrap.isConfigured else { return }
-        await SupabaseAuthManager.shared.refreshSession()
-        guard SupabaseAuthManager.shared.isSignedIn else { return }
+        guard await isSignedIn() else { return }
+        await pull(context: context, displayName: displayName, playerHandle: playerHandle)
+    }
 
+    private static func isSignedIn() async -> Bool {
+        guard SupabaseBootstrap.isConfigured else { return false }
+        await SupabaseAuthManager.shared.refreshSession()
+        return SupabaseAuthManager.shared.isSignedIn
+    }
+
+    private static func pull(
+        context: ModelContext,
+        displayName: String,
+        playerHandle: String
+    ) async {
         let circleRepository = CircleRepository(context: context)
         let notificationRepository = NotificationRepository(context: context)
 

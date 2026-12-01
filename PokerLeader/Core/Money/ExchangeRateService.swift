@@ -28,11 +28,51 @@ protocol ExchangeRateProvider {
     func fetchLatestRates() async throws -> ExchangeRateSnapshot
 }
 
-struct HardcodedExchangeRateProvider: ExchangeRateProvider {
+/// Daily rates from open.er-api.com, which needs no API key.
+struct LiveExchangeRateProvider: ExchangeRateProvider {
+    private static let url = URL(string: "https://open.er-api.com/v6/latest/USD")!
+
     func fetchLatestRates() async throws -> ExchangeRateSnapshot {
-        ExchangeRateSnapshot(ratesPerBase: Self.ratesPerUSD, updatedAt: .now)
+        var request = URLRequest(url: Self.url)
+        request.timeoutInterval = 15
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+        return try Self.parse(data)
     }
 
+    static func parse(_ data: Data) throws -> ExchangeRateSnapshot {
+        let payload = try JSONDecoder().decode(Payload.self, from: data)
+        guard payload.result == "success", !payload.rates.isEmpty else {
+            throw URLError(.cannotParseResponse)
+        }
+        // Through a string so 0.79 stays 0.79 rather than 0.7899999999.
+        let rates = payload.rates.compactMapValues { Decimal(string: String($0)) }
+        return ExchangeRateSnapshot(
+            baseCurrencyCode: payload.baseCode,
+            ratesPerBase: rates,
+            updatedAt: Date(timeIntervalSince1970: payload.timeLastUpdateUnix)
+        )
+    }
+
+    private struct Payload: Decodable {
+        let result: String
+        let baseCode: String
+        let timeLastUpdateUnix: TimeInterval
+        let rates: [String: Double]
+
+        enum CodingKeys: String, CodingKey {
+            case result
+            case baseCode = "base_code"
+            case timeLastUpdateUnix = "time_last_update_unix"
+            case rates
+        }
+    }
+}
+
+/// Used until the first live rates arrive.
+enum BuiltInExchangeRates {
     static let ratesPerUSD: [String: Decimal] = [
         "USD": 1,
         "GBP": 0.79,
@@ -87,7 +127,9 @@ struct HardcodedExchangeRateProvider: ExchangeRateProvider {
 
 struct ExchangeRateCache {
     private let defaults: UserDefaults
-    private let key = "cachedExchangeRates"
+    /// Versioned so caches holding the built-in rates under today's date,
+    /// saved by earlier builds, are not mistaken for live ones.
+    private let key = "cachedExchangeRates.v2"
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -110,32 +152,47 @@ final class ExchangeRateService {
     private let provider: ExchangeRateProvider
     private let cache: ExchangeRateCache
     private(set) var snapshot: ExchangeRateSnapshot
+    private var isRefreshing = false
 
     private let refreshInterval: TimeInterval = 24 * 60 * 60
 
+    /// True until rates have been fetched at least once on this device.
+    var isUsingBuiltInRates: Bool {
+        snapshot.updatedAt == .distantPast
+    }
+
     init(
-        provider: ExchangeRateProvider = HardcodedExchangeRateProvider(),
+        provider: ExchangeRateProvider = LiveExchangeRateProvider(),
         cache: ExchangeRateCache = ExchangeRateCache()
     ) {
         self.provider = provider
         self.cache = cache
-        self.snapshot = cache.load() ?? ExchangeRateSnapshot(ratesPerBase: HardcodedExchangeRateProvider.ratesPerUSD, updatedAt: .now)
-        cache.save(snapshot)
+        self.snapshot = cache.load()
+            ?? ExchangeRateSnapshot(ratesPerBase: BuiltInExchangeRates.ratesPerUSD, updatedAt: .distantPast)
     }
 
     func refreshIfNeeded(now: Date = .now) async {
-        guard now.timeIntervalSince(snapshot.updatedAt) >= refreshInterval else { return }
+        guard !isRefreshing, now.timeIntervalSince(snapshot.updatedAt) >= refreshInterval else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
 
         do {
             let latest = try await provider.fetchLatestRates()
             snapshot = latest
             cache.save(latest)
         } catch {
-            // Keep using the most recent cached rates. A live provider can fail offline without blocking the app.
+            // Offline or the service is down: keep the last rates we had.
         }
     }
 
+    /// Falls back to the unconverted amount when a rate is missing, which is
+    /// fine for totals on screen. Use `convertIfKnown` when moving money.
     func convert(_ amount: Decimal, from sourceCurrencyCode: String, to targetCurrencyCode: String) -> Decimal {
+        convertIfKnown(amount, from: sourceCurrencyCode, to: targetCurrencyCode) ?? amount
+    }
+
+    /// Nil when either currency has no rate.
+    func convertIfKnown(_ amount: Decimal, from sourceCurrencyCode: String, to targetCurrencyCode: String) -> Decimal? {
         let sourceCode = CurrencyPreferences.normalizedCurrencyCode(sourceCurrencyCode)
         let targetCode = CurrencyPreferences.normalizedCurrencyCode(targetCurrencyCode)
         guard sourceCode != targetCode else { return amount }
@@ -145,13 +202,16 @@ final class ExchangeRateService {
             let targetRate = snapshot.ratePerBase(for: targetCode),
             sourceRate != 0
         else {
-            return amount
+            return nil
         }
 
         return amount / sourceRate * targetRate
     }
 
     var rateStatusText: String {
+        if isUsingBuiltInRates {
+            return "Using approximate rates until the app is online."
+        }
         let days = max(0, Calendar.current.dateComponents([.day], from: snapshot.updatedAt, to: .now).day ?? 0)
         switch days {
         case 0:

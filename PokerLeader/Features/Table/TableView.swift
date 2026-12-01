@@ -4,17 +4,16 @@ import SwiftData
 struct TableView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
-    @AppStorage("personalSessionCurrencyCode") private var personalSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
-    @AppStorage("personalBuyInCurrencyCode") private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
-    @AppStorage("personalBuyInAmount") private var personalBuyInAmountString = ""
-    @AppStorage("displayName") private var displayName = "Your name"
+    @AppStorage(SettingsKey.personalSessionCurrencyCode) private var personalSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.personalBuyInCurrencyCode) private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.personalBuyInAmount) private var personalBuyInAmountString = ""
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
 
     @State private var draftSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @State private var draftBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @State private var draftBuyInText = "0"
     @State private var showingSeatSelection = false
     @Query(sort: \OpenTableModel.updatedAt, order: .reverse) private var tables: [OpenTableModel]
-    @State private var showMyTables = false
     @State private var showEditTables = false
     @State private var activeTable: OpenTableModel?
     @State private var joinError: String?
@@ -87,6 +86,8 @@ struct TableView: View {
 
                     buyInSection
 
+                    LiveTablesSection(excludingInviteCode: activeTable?.inviteCode)
+
                     joinSection
 
                     otherTablesSection
@@ -121,15 +122,16 @@ struct TableView: View {
                     presentCreateTableIfNeeded()
                 }
             }
+            .onChange(of: router.homeRequest) { _, _ in
+                showingSeatSelection = false
+                loadActiveTable()
+            }
             .navigationDestination(isPresented: $showingSeatSelection) {
                 TableSeatSelectionView(
                     buyInAmount: personalBuyInAmount ?? 0,
                     buyInCurrencyCode: personalBuyInCurrencyCode,
                     sessionCurrencyCode: tableSessionCurrencyCode
                 )
-            }
-            .sheet(isPresented: $showMyTables, onDismiss: handleTablesChanged) {
-                MyTablesSheet(onTablesChanged: handleTablesChanged)
             }
             .sheet(isPresented: $showEditTables, onDismiss: handleTablesChanged) {
                 EditTablesSheet(tables: orderedTables, onChange: handleTablesChanged)
@@ -437,13 +439,7 @@ struct TableView: View {
     private var otherTablesSection: some View {
         if !otherTables.isEmpty {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    SectionHeader(title: "Your other tables")
-                    Spacer()
-                    Button("See all") { showMyTables = true }
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(AppTheme.positive)
-                }
+                SectionHeader(title: "Your other tables")
 
                 ForEach(otherTables) { table in
                     tableSummaryLink(table)

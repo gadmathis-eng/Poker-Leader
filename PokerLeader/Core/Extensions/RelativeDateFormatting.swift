@@ -11,8 +11,4 @@ enum RelativeDateFormatting {
         formatter.unitsStyle = .abbreviated
         return formatter
     }()
-
-    static func sessionDate(_ date: Date) -> String {
-        date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
-    }
 }

@@ -36,26 +36,60 @@ final class PaymentLinkBuilderTests: XCTestCase {
         XCTAssertNil(PaymentProvider.monzo.normalize("@"))
     }
 
-    func testOptionsFilterByCurrencyAndPutPreferredFirst() {
+    /// 1 USD = 0.80 GBP; nothing else has a rate.
+    private let fixedRates: PaymentLinkBuilder.Converter = { amount, from, to in
+        let perUSD: [String: Decimal] = ["USD": 1, "GBP": 0.8]
+        guard let fromRate = perUSD[from], let toRate = perUSD[to] else { return nil }
+        return amount / fromRate * toRate
+    }
+
+    func testOptionsPutPreferredFirst() {
         let profile = PaymentProfile(
             handles: [.paypal: "sam", .venmo: "sam", .monzo: "sam", .revolut: "sam"],
             preferred: .revolut
         )
 
-        XCTAssertEqual(PaymentLinkBuilder.options(for: profile, currencyCode: "GBP"), [.revolut, .paypal, .monzo])
-        XCTAssertEqual(PaymentLinkBuilder.options(for: profile, currencyCode: "USD"), [.revolut, .paypal, .venmo])
-        XCTAssertEqual(PaymentLinkBuilder.options(for: profile, currencyCode: "EUR"), [.revolut, .paypal])
-        XCTAssertTrue(PaymentLinkBuilder.options(for: nil, currencyCode: "GBP").isEmpty)
+        XCTAssertEqual(PaymentLinkBuilder.options(for: profile), [.revolut, .paypal, .venmo, .monzo])
+        XCTAssertTrue(PaymentLinkBuilder.options(for: nil).isEmpty)
     }
 
     func testPayPalComesFirstWhenNoDefaultIsPicked() {
         let profile = PaymentProfile(handles: [.venmo: "sam", .cashapp: "sam", .paypal: "sam"])
-        XCTAssertEqual(PaymentLinkBuilder.options(for: profile, currencyCode: "USD"), [.paypal, .venmo, .cashapp])
+        XCTAssertEqual(PaymentLinkBuilder.options(for: profile), [.paypal, .venmo, .cashapp])
     }
 
-    func testPreferredIsIgnoredWhenItDoesNotSupportTheCurrency() {
-        let profile = PaymentProfile(handles: [.paypal: "sam", .venmo: "sam"], preferred: .venmo)
-        XCTAssertEqual(PaymentLinkBuilder.options(for: profile, currencyCode: "GBP"), [.paypal])
+    func testPoundsAreConvertedToDollarsForVenmo() throws {
+        let profile = PaymentProfile(handles: [.venmo: "sam", .paypal: "sam"], preferred: .venmo)
+        let links = PaymentLinkBuilder.links(for: profile, amount: 20, currencyCode: "gbp", note: "Poker", convert: fixedRates)
+
+        let venmo = try XCTUnwrap(links.first)
+        XCTAssertEqual(venmo.provider, .venmo)
+        XCTAssertEqual(venmo.currencyCode, "USD")
+        XCTAssertEqual(venmo.amount, 25)
+        XCTAssertTrue(venmo.isConverted)
+        XCTAssertEqual(venmo.url.absoluteString, "https://venmo.com/sam?txn=pay&amount=25.00&note=Poker")
+
+        let paypal = try XCTUnwrap(links.last)
+        XCTAssertEqual(paypal.provider, .paypal)
+        XCTAssertEqual(paypal.currencyCode, "GBP")
+        XCTAssertEqual(paypal.amount, 20)
+        XCTAssertFalse(paypal.isConverted)
+    }
+
+    func testDollarsAreConvertedToPoundsForMonzo() throws {
+        let profile = PaymentProfile(handles: [.monzo: "sam"])
+        let link = try XCTUnwrap(
+            PaymentLinkBuilder.links(for: profile, amount: 10, currencyCode: "USD", note: "Poker", convert: fixedRates).first
+        )
+        XCTAssertEqual(link.currencyCode, "GBP")
+        XCTAssertEqual(link.url.absoluteString, "https://monzo.me/sam/8.00?d=Poker")
+    }
+
+    func testProviderIsLeftOutWhenThereIsNoRate() {
+        let profile = PaymentProfile(handles: [.venmo: "sam", .paypal: "sam"], preferred: .venmo)
+        let links = PaymentLinkBuilder.links(for: profile, amount: 2000, currencyCode: "JPY", convert: fixedRates)
+        XCTAssertEqual(links.map(\.provider), [.paypal])
+        XCTAssertEqual(links.first?.currencyCode, "JPY")
     }
 
     func testAmountAlwaysUsesADotWithTwoDecimals() {

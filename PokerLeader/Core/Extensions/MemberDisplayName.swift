@@ -1,9 +1,12 @@
 import Foundation
 
 extension MemberModel {
+    static let placeholderName = "Your name"
+    static let placeholderHandle = "@yourname"
+
     func displayName(preferredHandle: String?) -> String {
         if isCurrentUser, Self.isPlaceholderName(displayName) {
-            return Self.normalizedHandle(preferredHandle) ?? "Your name"
+            return Self.normalizedHandle(preferredHandle) ?? Self.placeholderName
         }
 
         return displayName
@@ -11,12 +14,12 @@ extension MemberModel {
 
     static func isPlaceholderName(_ name: String) -> Bool {
         let normalized = name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return normalized == "you" || normalized == "your name"
+        return normalized == "you" || normalized == placeholderName.lowercased()
     }
 
     static func isPlaceholderHandle(_ handle: String?) -> Bool {
         let normalized = normalizedHandle(handle)?.lowercased()
-        return normalized == nil || normalized == "@yourname"
+        return normalized == nil || normalized == placeholderHandle.lowercased()
     }
 
     static func normalizedHandle(_ handle: String?) -> String? {

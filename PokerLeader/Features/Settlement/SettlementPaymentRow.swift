@@ -59,11 +59,7 @@ extension PaymentProvider {
     }
 
     var currencyBadge: String? {
-        switch self {
-        case .paypal, .revolut: nil
-        case .venmo, .cashapp: "USD ONLY"
-        case .monzo: "GBP ONLY"
-        }
+        fixedCurrencyCode.map { "PAID IN \($0)" }
     }
 
     var monogram: String {
@@ -145,7 +141,6 @@ struct PayLinkButton: View {
 
     let links: [PaymentLink]
     var style: Style = .prominent
-    var amountText: String?
 
     @Environment(\.openURL) private var openURL
 
@@ -157,11 +152,11 @@ struct PayLinkButton: View {
                         Button {
                             openURL(link.url)
                         } label: {
-                            Label("Pay with \(link.provider.displayName)", systemImage: "arrow.up.right")
+                            Label("Pay \(link.amountText) with \(link.provider.displayName)", systemImage: "arrow.up.right")
                         }
                     }
                 } label: {
-                    label(for: primary.provider)
+                    label(for: primary)
                 } primaryAction: {
                     openURL(primary.url)
                 }
@@ -171,7 +166,7 @@ struct PayLinkButton: View {
                 Button {
                     openURL(primary.url)
                 } label: {
-                    label(for: primary.provider)
+                    label(for: primary)
                 }
                 .buttonStyle(.plain)
             }
@@ -179,12 +174,13 @@ struct PayLinkButton: View {
     }
 
     @ViewBuilder
-    private func label(for provider: PaymentProvider) -> some View {
+    private func label(for link: PaymentLink) -> some View {
+        let provider = link.provider
         switch style {
         case .prominent:
             HStack(spacing: 8) {
                 PaymentProviderBadge(provider: provider, size: 22)
-                Text(amountText.map { "Pay \($0) with \(provider.displayName)" } ?? "Pay with \(provider.displayName)")
+                Text("Pay \(link.amountText) with \(provider.displayName)")
                     .font(.subheadline.weight(.bold))
                 Image(systemName: "arrow.up.right")
                     .font(.caption.weight(.bold))
@@ -197,7 +193,7 @@ struct PayLinkButton: View {
         case .compact:
             HStack(spacing: 6) {
                 PaymentProviderBadge(provider: provider, size: 20)
-                Text(provider.displayName)
+                Text(link.isConverted ? "\(provider.displayName) \(link.amountText)" : provider.displayName)
                     .font(.caption.weight(.bold))
                 Image(systemName: "arrow.up.right")
                     .font(.caption2.weight(.bold))
@@ -252,7 +248,7 @@ struct YouOweCard: View {
                                 .font(.caption)
                                 .foregroundStyle(AppTheme.muted)
                         } else {
-                            PayLinkButton(links: links, style: .prominent, amountText: amountText(payment))
+                            PayLinkButton(links: links, style: .prominent)
                                 .transition(.opacity)
                         }
                     }
@@ -333,11 +329,14 @@ struct YouOweCard: View {
         if profile.isEmpty {
             return "\(payment.fromName) will get a button that opens it with \(amountText(payment)) filled in."
         }
-        return "None of your payment apps take \(currencyCode.uppercased()). PayPal and Revolut work in any currency."
+        return "There's no exchange rate from \(currencyCode.uppercased()) for your payment apps. PayPal and Revolut work in any currency."
     }
 
     private func requestMessage(for payment: SettlementPayment, link: PaymentLink) -> String {
-        "You owe me \(amountText(payment)) from poker night. Tap to pay with \(link.provider.displayName): \(link.url.absoluteString)"
+        let payWith = link.isConverted
+            ? "\(link.amountText) with \(link.provider.displayName)"
+            : "with \(link.provider.displayName)"
+        return "You owe me \(amountText(payment)) from poker night. Tap to pay \(payWith): \(link.url.absoluteString)"
     }
 
     private func secondaryLabel(_ title: String, systemImage: String? = nil, provider: PaymentProvider? = nil) -> some View {

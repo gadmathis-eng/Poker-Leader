@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct BoardCirclePickerRow: View {
+struct CirclePickerRow: View {
     let circle: CircleModel
     let yourNet: Decimal
     let currentUserLabel: String

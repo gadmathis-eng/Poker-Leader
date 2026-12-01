@@ -263,11 +263,6 @@ enum HandStreet: String, Codable, CaseIterable {
         case .showdown: nil
         }
     }
-
-    /// True while the table can still be asked to bet, check, or fold.
-    var isBettable: Bool {
-        self != .showdown
-    }
 }
 
 /// One player in the hand: their two cards, their stack, and what they have put
@@ -454,10 +449,6 @@ struct SharedTableHand: Codable, Equatable, Hashable {
 
     var contenders: [SharedTableHandSeat] {
         seats.filter { !$0.isFolded }
-    }
-
-    var isBettingComplete: Bool {
-        actingSeat == nil
     }
 
     var winners: [SharedTableHandSeat] {

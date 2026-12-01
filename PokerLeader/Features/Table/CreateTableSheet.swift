@@ -5,10 +5,10 @@ struct CreateTableSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("personalSessionCurrencyCode") private var personalSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
-    @AppStorage("personalBuyInCurrencyCode") private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
-    @AppStorage("personalBuyInAmount") private var personalBuyInAmountString = ""
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.personalSessionCurrencyCode) private var personalSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.personalBuyInCurrencyCode) private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.personalBuyInAmount) private var personalBuyInAmountString = ""
 
     @State private var tableCurrencyCode: String
     @State private var payInCurrencyCode: String
@@ -23,11 +23,11 @@ struct CreateTableSheet: View {
     @State private var authManager = SupabaseAuthManager.shared
 
     init() {
-        let tableCurrency = UserDefaults.standard.string(forKey: "personalSessionCurrencyCode")
+        let tableCurrency = UserDefaults.standard.string(forKey: SettingsKey.personalSessionCurrencyCode)
             ?? CurrencyPreferences.defaultCurrencyCode
-        let payInCurrency = UserDefaults.standard.string(forKey: "personalBuyInCurrencyCode")
+        let payInCurrency = UserDefaults.standard.string(forKey: SettingsKey.personalBuyInCurrencyCode)
             ?? CurrencyPreferences.defaultCurrencyCode
-        let storedBuyIn = UserDefaults.standard.string(forKey: "personalBuyInAmount") ?? ""
+        let storedBuyIn = UserDefaults.standard.string(forKey: SettingsKey.personalBuyInAmount) ?? ""
         let buyIn = storedBuyIn.isEmpty ? "20" : storedBuyIn
         let buyInAmount = Decimal(string: buyIn)?.clampedToNonNegative ?? 20
         let tableBuyIn = TableCurrencyConversion.amountInTableCurrency(

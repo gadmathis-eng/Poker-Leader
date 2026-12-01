@@ -5,8 +5,8 @@ struct JoinTableSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
     @State private var inviteCode: String
     @State private var errorMessage: String?
     @State private var isJoining = false

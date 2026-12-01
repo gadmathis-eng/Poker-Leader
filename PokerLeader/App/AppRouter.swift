@@ -9,7 +9,6 @@ enum AppRoute: Hashable {
     case finalStacks(UUID)
     case confirmation(UUID)
     case settlement(UUID)
-    case shareSettlement(UUID)
     case playerProfile(UUID)
     case headToHead(UUID, UUID)
 }
@@ -25,6 +24,12 @@ final class AppRouter {
     var pendingTableInviteCode: String?
     /// Opens Create new table on the Table tab, including from Circles or the felt.
     var pendingCreateTable = false
+    /// Bumped when leaving a table should land on the Circles home.
+    var homeRequest = 0
+
+    func showHome() {
+        homeRequest += 1
+    }
 
     func push(_ route: AppRoute) {
         circlesPath.append(route)

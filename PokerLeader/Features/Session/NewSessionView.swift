@@ -4,11 +4,11 @@ import SwiftData
 struct NewSessionView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("personalSessionCurrencyCode") private var personalSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
-    @AppStorage("personalBuyInCurrencyCode") private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
-    @AppStorage("personalBuyInAmount") private var personalBuyInAmountString = ""
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.personalSessionCurrencyCode) private var personalSessionCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.personalBuyInCurrencyCode) private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.personalBuyInAmount) private var personalBuyInAmountString = ""
     let circleId: UUID
 
     @Query private var circles: [CircleModel]

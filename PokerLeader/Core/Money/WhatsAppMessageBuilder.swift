@@ -44,7 +44,8 @@ enum WhatsAppMessageBuilder {
                     currencyCode: currencyCode,
                     note: title
                 ).first {
-                    lines.append("   Pay: \(link.displayText)")
+                    let converted = link.isConverted ? " (\(link.amountText) on \(link.provider.displayName))" : ""
+                    lines.append("   Pay: \(link.displayText)\(converted)")
                 }
             }
         }

@@ -4,8 +4,8 @@ import SwiftData
 struct CirclesHomeView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var context
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
-    @AppStorage("preferredCurrencyCode") private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
+    @AppStorage(SettingsKey.preferredCurrencyCode) private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @Query(sort: \CircleModel.name) private var circles: [CircleModel]
     @Query(sort: \AppNotificationModel.createdAt, order: .reverse) private var notifications: [AppNotificationModel]
     @State private var showNewCircle = false
@@ -70,6 +70,8 @@ struct CirclesHomeView: View {
                     .menuOrder(.fixed)
                     .padding(.horizontal)
 
+                    LiveTablesSection()
+
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ALL CIRCLES")
                             .font(.caption2.weight(.bold))
@@ -98,7 +100,7 @@ struct CirclesHomeView: View {
                         CircleCardView(
                             circle: circle,
                             yourNet: LeaderboardService.yourNet(in: circle, memberId: meId),
-                            currentUserLabel: me?.displayName(preferredHandle: playerHandle) ?? MemberModel.normalizedHandle(playerHandle) ?? "Your name",
+                            currentUserLabel: me?.displayName(preferredHandle: playerHandle) ?? MemberModel.normalizedHandle(playerHandle) ?? MemberModel.placeholderName,
                             memberInitials: circle.members.map(\.initial),
                             lastPlayedText: RelativeDateFormatting.playedAgo(from: circle.lastPlayedAt),
                             showsInviteShare: isCreator
@@ -217,8 +219,8 @@ struct CirclesHomeView: View {
     private func refreshNotifications() async {
         await CloudSyncCoordinator.syncAll(
             context: context,
-            displayName: UserDefaults.standard.string(forKey: "displayName") ?? "Your name",
-            playerHandle: UserDefaults.standard.string(forKey: "playerHandle") ?? "@yourname"
+            displayName: UserDefaults.standard.string(forKey: SettingsKey.displayName) ?? MemberModel.placeholderName,
+            playerHandle: UserDefaults.standard.string(forKey: SettingsKey.playerHandle) ?? MemberModel.placeholderHandle
         )
     }
 
@@ -271,7 +273,6 @@ struct CirclesHomeView: View {
         case .finalStacks(let id): FinalStacksView(sessionId: id)
         case .confirmation(let id): ConfirmationView(sessionId: id)
         case .settlement(let id): SettlementResultsView(sessionId: id)
-        case .shareSettlement(let id): ShareSettlementView(sessionId: id)
         case .playerProfile(let id): PlayerProfileView(memberId: id)
         case .headToHead(let a, let b): HeadToHeadView(memberAId: a, memberBId: b)
         }

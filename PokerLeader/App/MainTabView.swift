@@ -4,9 +4,9 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("appAppearance") private var appAppearance = AppAppearancePreference.dark.rawValue
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.appAppearance) private var appAppearance = AppAppearancePreference.dark.rawValue
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
     @State private var selectedTab = 0
     @State private var showSignIn = false
     @State private var showProfileOnboarding = false
@@ -26,7 +26,7 @@ struct MainTabView: View {
     }
 
     private var currentUserTabLabel: String {
-        MemberModel.isPlaceholderName(displayName) ? "Your name" : displayName
+        MemberModel.isPlaceholderName(displayName) ? MemberModel.placeholderName : displayName
     }
 
     var body: some View {
@@ -74,13 +74,12 @@ struct MainTabView: View {
             }
         }
         .task {
+            updateRouterCurrentUser()
+            // Signing in flips `isSignedIn`, and the `onChange` below does the sync.
             await authManager.refreshSession()
             showProfileOnboarding = needsProfileOnboarding
             if needsSignIn && !needsProfileOnboarding {
                 showSignIn = true
-            } else if authManager.isSignedIn {
-                await CloudSyncCoordinator.restoreAccountAndSync(context: context)
-                updateRouterCurrentUser()
             }
         }
         .onChange(of: router.pendingSettlementSessionId) { _, sessionId in
@@ -97,6 +96,10 @@ struct MainTabView: View {
             if pending {
                 selectedTab = 2
             }
+        }
+        .onChange(of: router.homeRequest) { _, _ in
+            selectedTab = 0
+            router.popToRoot()
         }
         .onChange(of: authManager.isSignedIn) { _, signedIn in
             if signedIn {

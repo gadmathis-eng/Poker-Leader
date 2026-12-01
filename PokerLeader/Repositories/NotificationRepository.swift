@@ -3,7 +3,7 @@ import SwiftData
 
 @MainActor
 final class NotificationRepository {
-    private static let dismissedKeysDefaultsKey = "dismissedNotificationKeys"
+    private static let dismissedKeysDefaultsKey = SettingsKey.dismissedNotificationKeys
 
     let context: ModelContext
 

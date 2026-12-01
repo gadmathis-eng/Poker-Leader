@@ -8,7 +8,7 @@ enum SampleDataSeeder {
         guard !SupabaseBootstrap.isConfigured else { return }
         guard !UserDefaults.standard.bool(forKey: seededKey) else { return }
 
-        let me = MemberModel(displayName: "Your name", initial: "Y", handle: "@yourname", isCurrentUser: true)
+        let me = MemberModel(displayName: MemberModel.placeholderName, initial: "Y", handle: MemberModel.placeholderHandle, isCurrentUser: true)
 
         let uniBoys = CircleModel(
             name: "Uni Boys",

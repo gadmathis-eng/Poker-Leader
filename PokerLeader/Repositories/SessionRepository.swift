@@ -66,33 +66,6 @@ final class SessionRepository {
         sync(session)
     }
 
-    func createLiveSession(circle: CircleModel, title: String, playerMembers: [MemberModel]) -> SessionModel {
-        let session = SessionModel(
-            title: title,
-            status: .live,
-            buyInAmount: circle.defaultBuyIn.clampedToNonNegative,
-            currencyCode: circle.currencyCode
-        )
-        session.circle = circle
-
-        for member in playerMembers {
-            let player = SessionPlayerModel(
-                displayName: member.displayName(preferredHandle: currentUserHandle),
-                initial: member.initial,
-                memberId: member.id
-            )
-            player.session = session
-            session.players.append(player)
-            context.insert(player)
-        }
-
-        context.insert(session)
-        circle.sessions.append(session)
-        try? context.save()
-        sync(session)
-        return session
-    }
-
     private func updateSetupPlayers(
         for session: SessionModel,
         with members: [MemberModel],
@@ -142,7 +115,7 @@ final class SessionRepository {
     }
 
     private var currentUserHandle: String {
-        UserDefaults.standard.string(forKey: "playerHandle") ?? "@yourname"
+        UserDefaults.standard.string(forKey: SettingsKey.playerHandle) ?? MemberModel.placeholderHandle
     }
 
     func addBuyIn(player: SessionPlayerModel, amount: Decimal, session: SessionModel) {

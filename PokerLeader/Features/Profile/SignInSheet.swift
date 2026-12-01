@@ -1,18 +1,18 @@
 import AuthenticationServices
+import SwiftData
 import SwiftUI
 
 struct SignInSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
 
     @State private var email = ""
     @State private var otpCode = ""
     @State private var otpSent = false
     @State private var isWorking = false
     @State private var errorMessage: String?
-    @State private var allowsOfflineContinue = true
 
     var body: some View {
         NavigationStack {
@@ -100,15 +100,6 @@ struct SignInSheet: View {
                             .foregroundStyle(AppTheme.negative)
                     }
 
-                    if allowsOfflineContinue {
-                        Button("Continue without signing in") {
-                            dismiss()
-                        }
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(AppTheme.muted)
-                        .frame(maxWidth: .infinity)
-                    }
-
                     Text("By signing in, you agree to our [Terms of Service](https://potmaster.app/terms/) and [Privacy Policy](https://potmaster.app/privacy/).")
                         .font(.caption)
                         .foregroundStyle(AppTheme.muted)
@@ -122,9 +113,7 @@ struct SignInSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if allowsOfflineContinue {
-                        Button("Close") { dismiss() }
-                    }
+                    Button("Close") { dismiss() }
                 }
             }
         }

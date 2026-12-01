@@ -4,8 +4,8 @@ import SwiftData
 struct NewCircleSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
     @State private var name = ""
     @State private var currencyCode: String
     @State private var showingCurrencyPicker = false
@@ -13,7 +13,7 @@ struct NewCircleSheet: View {
     @State private var errorMessage: String?
 
     init() {
-        _currencyCode = State(initialValue: UserDefaults.standard.string(forKey: "preferredCurrencyCode") ?? CurrencyPreferences.defaultCurrencyCode)
+        _currencyCode = State(initialValue: UserDefaults.standard.string(forKey: SettingsKey.preferredCurrencyCode) ?? CurrencyPreferences.defaultCurrencyCode)
     }
 
     var body: some View {

@@ -23,7 +23,7 @@ enum PaymentProfileStorage {
 /// Where other players send money when they owe you.
 struct GetPaidSheet: View {
     @AppStorage(PaymentProfileStorage.key) private var storedProfile = ""
-    @AppStorage("preferredCurrencyCode") private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
+    @AppStorage(SettingsKey.preferredCurrencyCode) private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
 
@@ -151,7 +151,7 @@ struct GetPaidSheet: View {
                 provider: provider,
                 handle: $0,
                 amount: 1,
-                currencyCode: provider.supports(currencyCode: preferredCurrencyCode) ? preferredCurrencyCode : "USD"
+                currencyCode: provider.payoutCurrencyCode(for: preferredCurrencyCode)
             )
         }
 

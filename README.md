@@ -39,22 +39,15 @@ xcodebuild -scheme PokerLeader -destination 'platform=iOS Simulator,name=iPhone 
 
 ## Structure
 
-```
-PokerLeader/
-├── App/                 MainTabView, AppRouter
-├── Core/                Models, SwiftData, services, theme
-├── Repositories/        SessionRepository
-├── Features/            Circles, Session, Settlement, History, Board, Profile
-├── Components/          Shared UI
-└── Assets.xcassets/
-```
+See [Docs/PROJECT_STRUCTURE.md](Docs/PROJECT_STRUCTURE.md) for the folder map and the rules that keep it tidy.
 
 ## What works now (local)
 
 - **Circles** home with sample data (Uni Boys, London, Work)
 - **Join a table** on the Circles tab (top of the list) and on a circle's detail page
 - **Table** tab: the table you are at comes first — its code, Share, Edit, and **Open table** — with your buy-in, a join box, and any other tables underneath
-- **Your tables** — hosted and joined tables, tap any one to edit its name, currency, or seat money
+- **Live in your circles** — on the Circles home and the Table tab, every open table hosted by someone in one of your circles, with a Join button, so nobody has to send a code
+- **Your other tables** — listed under the open one; tap any one to edit its name, currency, or seat money
 - **8-seat table** with a Play button after you save a buy-in and sit down — the table code sits next to the share button at the top, so you can read it out or tap it to copy without leaving the table
 - **A real hand of hold'em** dealt by the app — two cards each, then the ante round, the flop, the turn, and the river, each asking you to bet, check, or fold
 - **Cards are dealt, not just shown** — the dealer pitches one card at a time from the middle of the felt, round the table and then round again, each card turning over in the air as it lands. The board is spread a street at a time into the slots waiting for it, and a hand shown down turns over where it lies
@@ -119,16 +112,3 @@ If those columns are not there yet, the app keeps the seats, ante and hand toget
 **Important:** Do not commit `PokerLeader/Supabase.plist` — it contains your API key. After adding or editing it, use **Product → Clean Build Folder** (⇧⌘K), then run again so Xcode copies the file into the app.
 
 Without `Supabase.plist`, the app still works locally with SwiftData only.
-
-## Project structure
-
-See [Docs/PROJECT_STRUCTURE.md](Docs/PROJECT_STRUCTURE.md) for the full folder map.
-
-**Recently added:**
-- `Repositories/CircleRepository.swift`
-- `Core/Services/BadgeService.swift`
-- `Core/Extensions/RelativeDateFormatting.swift`
-- `Core/Supabase/SupabaseBootstrap.swift`, `SupabaseSyncService.swift`
-- `ViewModels/SessionFlowViewModel.swift`
-- `Features/Circles/CircleDetailView.swift`, `JoinCircleSheet.swift`
-- `PokerLeaderTests/` (add test target in Xcode to enable)

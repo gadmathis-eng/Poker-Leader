@@ -22,23 +22,19 @@ enum PaymentProvider: String, CaseIterable, Codable, Identifiable {
         }
     }
 
-    var usernamePlaceholder: String {
+    /// Venmo and Cash App only move US dollars, Monzo only pounds. Nil when
+    /// the app takes any currency.
+    var fixedCurrencyCode: String? {
         switch self {
-        case .paypal: "paypal.me username"
-        case .venmo: "Venmo username"
-        case .revolut: "revolut.me username"
-        case .monzo: "monzo.me username"
-        case .cashapp: "$cashtag"
+        case .paypal, .revolut: nil
+        case .venmo, .cashapp: "USD"
+        case .monzo: "GBP"
         }
     }
 
-    /// Venmo and Cash App only move US dollars, Monzo only pounds.
-    func supports(currencyCode: String) -> Bool {
-        switch self {
-        case .paypal, .revolut: true
-        case .venmo, .cashapp: currencyCode.uppercased() == "USD"
-        case .monzo: currencyCode.uppercased() == "GBP"
-        }
+    /// The currency a debt in `currencyCode` is paid in with this app.
+    func payoutCurrencyCode(for currencyCode: String) -> String {
+        fixedCurrencyCode ?? CurrencyPreferences.normalizedCurrencyCode(currencyCode)
     }
 
     private var hosts: [String] {
@@ -144,8 +140,17 @@ struct PaymentProfile: Codable, Equatable {
 struct PaymentLink: Identifiable, Equatable {
     let provider: PaymentProvider
     let url: URL
+    /// What the link asks for, in the app's own currency.
+    let amount: Decimal
+    let currencyCode: String
+    /// True when the debt was in another currency and had to be converted.
+    let isConverted: Bool
 
     var id: String { provider.rawValue }
+
+    var amountText: String {
+        MoneyFormatting.plain(amount, currencyCode: currencyCode)
+    }
 
     /// The link without the scheme, for message text.
     var displayText: String {
@@ -155,7 +160,14 @@ struct PaymentLink: Identifiable, Equatable {
 }
 
 enum PaymentLinkBuilder {
+    /// Converts an amount between two currencies, or nil without a rate.
+    typealias Converter = (_ amount: Decimal, _ from: String, _ to: String) -> Decimal?
+
     static let defaultNote = "Settle up"
+
+    static let liveRates: Converter = { amount, from, to in
+        ExchangeRateService.shared.convertIfKnown(amount, from: from, to: to)
+    }
 
     static func url(
         provider: PaymentProvider,
@@ -198,30 +210,43 @@ enum PaymentLinkBuilder {
         return components.url
     }
 
-    /// Providers the recipient can be paid with in this currency, preferred first.
-    static func options(for profile: PaymentProfile?, currencyCode: String) -> [PaymentProvider] {
+    /// Providers the recipient has set up, preferred first.
+    static func options(for profile: PaymentProfile?) -> [PaymentProvider] {
         guard let profile else { return [] }
-        let available = PaymentProvider.allCases.filter {
-            profile.handles[$0] != nil && $0.supports(currencyCode: currencyCode)
-        }
+        let available = PaymentProvider.allCases.filter { profile.handles[$0] != nil }
         let preferred = profile.preferred ?? .defaultChoice
         guard available.contains(preferred) else { return available }
         return [preferred] + available.filter { $0 != preferred }
     }
 
+    /// One link per provider, with the debt converted into the currency that
+    /// provider pays in. A provider is left out when there is no rate for the
+    /// conversion, rather than asking for the wrong amount.
     static func links(
         for profile: PaymentProfile?,
         amount: Decimal,
         currencyCode: String,
-        note: String = defaultNote
+        note: String = defaultNote,
+        convert: Converter = liveRates
     ) -> [PaymentLink] {
         guard let profile else { return [] }
-        return options(for: profile, currencyCode: currencyCode).compactMap { provider in
+        let debtCurrency = CurrencyPreferences.normalizedCurrencyCode(currencyCode)
+
+        return options(for: profile).compactMap { provider in
+            let payoutCurrency = provider.payoutCurrencyCode(for: debtCurrency)
+            let isConverted = payoutCurrency != debtCurrency
             guard
                 let handle = profile.handles[provider],
-                let url = url(provider: provider, handle: handle, amount: amount, currencyCode: currencyCode, note: note)
+                let payoutAmount = isConverted ? convert(amount, debtCurrency, payoutCurrency) : amount,
+                let url = url(provider: provider, handle: handle, amount: payoutAmount, currencyCode: payoutCurrency, note: note)
             else { return nil }
-            return PaymentLink(provider: provider, url: url)
+            return PaymentLink(
+                provider: provider,
+                url: url,
+                amount: payoutAmount,
+                currencyCode: payoutCurrency,
+                isConverted: isConverted
+            )
         }
     }
 

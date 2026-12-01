@@ -6,7 +6,7 @@ struct SettlementResultsView: View {
     let sessionId: UUID
     @Environment(AppRouter.self) private var router
     @Query private var sessions: [SessionModel]
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
     @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
     @State private var didCopySettlement = false
     @State private var paymentProfiles: [String: PaymentProfile] = [:]
@@ -111,11 +111,6 @@ struct SettlementResultsView: View {
                 }
                 .background(AppTheme.background)
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done", action: router.popToRoot)
-                    }
-                }
                 .task(id: payments.map(\.id) + [storedPaymentProfile]) {
                     paymentProfiles = await SettlementPaymentProfiles.load(
                         for: payments,

@@ -8,9 +8,10 @@ struct TableSeatSelectionView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("displayName") private var displayName = "Your name"
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
-    @AppStorage("personalTableSeat") private var storedSeatNumber = 0
+    @Environment(AppRouter.self) private var router
+    @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
+    @AppStorage(SettingsKey.personalTableSeat) private var storedSeatNumber = 0
 
     @State private var selectedSeat: Int?
     @State private var amountEditor: TableAmountEditor?
@@ -21,6 +22,8 @@ struct TableSeatSelectionView: View {
     @State private var handMessage: String?
     @State private var showTableSettings = false
     @State private var showEndGame = false
+    @State private var showLeaveTable = false
+    @State private var isLeavingTable = false
     /// Bumped when the stake changes so the felt and editor re-read the table.
     @State private var anteStamp: Decimal = 0
 
@@ -248,6 +251,10 @@ struct TableSeatSelectionView: View {
                 } else {
                     sitDownCard
                 }
+
+                if table != nil {
+                    leaveTableButton
+                }
             }
             .padding(.vertical)
         }
@@ -316,6 +323,19 @@ struct TableSeatSelectionView: View {
                 currencyCode: tableCurrencyCode,
                 seats: occupants,
                 hand: hand
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+            .presentationBackground(AppTheme.background)
+        }
+        .sheet(isPresented: $showLeaveTable) {
+            LeaveTableSheet(
+                title: table?.displayTitle ?? "Table",
+                currencyCode: tableCurrencyCode,
+                seats: occupants,
+                hand: hand,
+                closesTable: table?.isHostLocally == true,
+                onDone: leaveTable
             )
             .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
@@ -507,7 +527,7 @@ struct TableSeatSelectionView: View {
         Button {
             showEndGame = true
         } label: {
-            Text("End game")
+            Text("Preview")
                 .font(.headline.weight(.bold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
@@ -520,9 +540,40 @@ struct TableSeatSelectionView: View {
                 )
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("End game")
+        .accessibilityLabel("Preview")
         .accessibilityHint("Shows who owes who and how much")
         .padding(.horizontal)
+    }
+
+    private var leaveTableButton: some View {
+        Button {
+            showLeaveTable = true
+        } label: {
+            Text("Leave table")
+                .font(.headline.weight(.bold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 14)
+                .background(AppTheme.negative.opacity(0.16))
+                .foregroundStyle(AppTheme.negative)
+                .clipShape(RoundedRectangle(cornerRadius: AppTheme.cornerRadius))
+        }
+        .buttonStyle(.plain)
+        .disabled(isLeavingTable)
+        .accessibilityLabel("Leave table")
+        .accessibilityHint("Shows what you pay or are owed, then takes you home")
+        .padding(.horizontal)
+    }
+
+    private func leaveTable() {
+        guard let table, !isLeavingTable else { return }
+        isLeavingTable = true
+        showLeaveTable = false
+        let repo = self.repo
+        Task {
+            await repo.remove(table)
+            router.showHome()
+            dismiss()
+        }
     }
 
     private func stackAmount(for seat: SharedTableSeat) -> Decimal {
@@ -777,7 +828,7 @@ struct TableSeatSelectionView: View {
         }
 
         if isGameStarted, needsDeal(on: table), table.isHostLocally {
-            try? repo.dealHand(on: table)
+            _ = try? repo.dealHand(on: table)
             occupants = table.seats
         }
 

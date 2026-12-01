@@ -10,7 +10,7 @@ struct TableSettlementSheet: View {
     let hand: SharedTableHand?
 
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
     @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
     @State private var didCopy = false
     @State private var paymentProfiles: [String: PaymentProfile] = [:]
@@ -33,7 +33,7 @@ struct TableSettlementSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 6) {
-                        SectionHeader(title: "End game")
+                        SectionHeader(title: "Preview")
                         Text("Who owes who")
                             .font(.title2.bold())
                             .foregroundStyle(AppTheme.text)

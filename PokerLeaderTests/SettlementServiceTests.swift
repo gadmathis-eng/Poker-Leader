@@ -143,7 +143,7 @@ final class SettlementServiceTests: XCTestCase {
         XCTAssertTrue(message.contains("Pay: monzo.me/ana/10.00?d=Friday"))
     }
 
-    func testSettlementMessageSkipsPayLinkWhenNoneFitsTheCurrency() {
+    func testSettlementMessageConvertsForDollarOnlyApps() {
         let nets = [
             PlayerNet(id: UUID(), name: "Ana", initial: "A", net: 10, handle: "@ana"),
             PlayerNet(id: UUID(), name: "Ben", initial: "B", net: -10, handle: "@ben")
@@ -156,7 +156,9 @@ final class SettlementServiceTests: XCTestCase {
             paymentProfiles: ["@ana": PaymentProfile(handles: [.venmo: "ana"])]
         )
 
-        XCTAssertFalse(message.contains("Pay:"))
+        XCTAssertTrue(message.contains("Ben owes Ana €10"))
+        XCTAssertTrue(message.contains("Pay: venmo.com/ana?txn=pay"))
+        XCTAssertTrue(message.contains(" on Venmo)"))
     }
 
     private func seat(

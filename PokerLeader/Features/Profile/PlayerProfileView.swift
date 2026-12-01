@@ -3,7 +3,7 @@ import SwiftData
 
 struct PlayerProfileView: View {
     @Environment(AppRouter.self) private var router
-    @AppStorage("playerHandle") private var playerHandle = "@yourname"
+    @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
     let memberId: UUID
     @Query private var circles: [CircleModel]
 

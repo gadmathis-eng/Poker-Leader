@@ -181,8 +181,8 @@ final class CircleRepository {
         guard let circles = try? fetchAll() else { return }
         var removedByCircle: [(UUID, [UUID], Int)] = []
 
-        let displayName = UserDefaults.standard.string(forKey: "displayName") ?? "Your name"
-        let handle = UserDefaults.standard.string(forKey: "playerHandle")
+        let displayName = UserDefaults.standard.string(forKey: SettingsKey.displayName) ?? MemberModel.placeholderName
+        let handle = UserDefaults.standard.string(forKey: SettingsKey.playerHandle)
 
         for circle in circles {
             claimRealMemberIfPlaceholderIsCurrent(in: circle, displayName: displayName, handle: handle)
@@ -253,12 +253,13 @@ final class CircleRepository {
                 members: snapshot.members,
                 sessions: []
             ),
-            fallbackDisplayName: "Your name",
+            fallbackDisplayName: MemberModel.placeholderName,
             fallbackHandle: nil,
             addsMissingCurrentUser: false
         )
     }
 
+    @discardableResult
     private func upsertLocalCircle(
         from snapshot: CloudCirclePullSnapshot,
         fallbackDisplayName: String,
