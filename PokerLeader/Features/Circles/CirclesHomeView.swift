@@ -70,7 +70,7 @@ struct CirclesHomeView: View {
                     .menuOrder(.fixed)
                     .padding(.horizontal)
 
-                    LiveTablesSection()
+                    ActiveNowSection(circles: orderedCircles)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("ALL CIRCLES")
@@ -264,6 +264,7 @@ struct CirclesHomeView: View {
         case .circleDetail(let id): CircleDetailView(circleId: id)
         case .newSession(let id): NewSessionView(circleId: id)
         case .liveTable(let id): LiveTableView(sessionId: id)
+        case .editTable(let id): EditTableDestination(tableId: id)
         case .playTable(let amount, let buyInCurrencyCode, let sessionCurrencyCode):
             TableSeatSelectionView(
                 buyInAmount: Decimal(string: amount) ?? 0,

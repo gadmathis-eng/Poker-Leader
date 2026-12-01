@@ -37,7 +37,7 @@ enum TableRepositoryError: LocalizedError, Equatable {
 
 @MainActor
 final class TableRepository {
-    private static let activeInviteCodeKey = "activeTableInviteCode"
+    static let activeInviteCodeKey = "activeTableInviteCode"
     private static let playerKeyKey = "tablePlayerKey"
 
     let context: ModelContext

@@ -34,6 +34,9 @@ final class CircleRepository {
 
         DeletedCirclesStore.markDeleted(circleId)
         CircleCreatorStore.unmarkCreator(circleId)
+        for session in Array(circle.sessions) {
+            context.delete(session)
+        }
         context.delete(circle)
         try? context.save()
 
@@ -148,6 +151,7 @@ final class CircleRepository {
     func joinWithInviteCode(_ code: String, displayName: String, initial: String, handle: String?) async throws -> CircleModel? {
         let normalized = code.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         if let circle = try fetchLocalCircle(inviteCode: normalized) {
+            DeletedCirclesStore.unmarkDeleted(circle.id)
             let member = try addMember(
                 to: circle,
                 displayName: displayName,
@@ -164,6 +168,7 @@ final class CircleRepository {
             return nil
         }
 
+        DeletedCirclesStore.unmarkDeleted(snapshot.id)
         let circle = upsertLocalCircle(from: snapshot)
         let member = try addMember(
             to: circle,
@@ -208,14 +213,8 @@ final class CircleRepository {
 
     func syncFromCloud(displayName: String, playerHandle: String) async throws {
         let snapshots = try await SupabaseSyncService.shared.fetchCirclesForCurrentUser()
-        let deletedIds = DeletedCirclesStore.deletedIds
-        let cloudIds = Set(snapshots.map(\.id))
 
-        for deletedId in deletedIds where !cloudIds.contains(deletedId) {
-            DeletedCirclesStore.unmarkDeleted(deletedId)
-        }
-
-        for snapshot in snapshots where !deletedIds.contains(snapshot.id) {
+        for snapshot in snapshots where !DeletedCirclesStore.deletedIds.contains(snapshot.id) {
             upsertLocalCircle(
                 from: snapshot,
                 fallbackDisplayName: displayName,
@@ -223,10 +222,14 @@ final class CircleRepository {
             )
         }
 
+        // A circle removed in Edit Circles stays removed. Cloud sync must not
+        // write it back, even when an older fetch still has a copy.
         for deletedId in DeletedCirclesStore.deletedIds {
-            if let circle = try? fetch(id: deletedId) {
-                context.delete(circle)
+            guard let circle = try? fetch(id: deletedId) else { continue }
+            for session in Array(circle.sessions) {
+                context.delete(session)
             }
+            context.delete(circle)
         }
 
         try context.save()
