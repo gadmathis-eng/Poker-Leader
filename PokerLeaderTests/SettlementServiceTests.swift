@@ -47,7 +47,7 @@ final class SettlementServiceTests: XCTestCase {
     }
 
     func testAHandStillBeingPlayedGivesBetsBack() throws {
-        var seats = [
+        let seats = [
             seat(1, name: "Ana", key: "ana", amount: "20", boughtIn: "20", isHost: true),
             seat(2, name: "Ben", key: "ben", amount: "20", boughtIn: "20")
         ]

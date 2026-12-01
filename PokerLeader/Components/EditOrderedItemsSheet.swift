@@ -55,6 +55,7 @@ struct EditOrderedItemsSheet<Item, Row: View>: View {
     }
 
     var body: some View {
+        let itemById = self.itemById
         NavigationStack {
             List {
                 ForEach(orderedIds, id: \.self) { itemId in
@@ -67,6 +68,15 @@ struct EditOrderedItemsSheet<Item, Row: View>: View {
             }
             .scrollContentBackground(.hidden)
             .background(AppTheme.background)
+            .overlay {
+                if orderedIds.isEmpty {
+                    ContentUnavailableView(
+                        "Nothing here yet",
+                        systemImage: "tray",
+                        description: Text("Anything you create or join shows up here, ready to reorder or remove.")
+                    )
+                }
+            }
             .environment(\.editMode, .constant(.active))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

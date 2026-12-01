@@ -13,6 +13,7 @@ struct SignInSheet: View {
     @State private var otpSent = false
     @State private var isWorking = false
     @State private var errorMessage: String?
+    @State private var appleNonce: String?
 
     var body: some View {
         NavigationStack {
@@ -28,7 +29,10 @@ struct SignInSheet: View {
                     }
 
                     SignInWithAppleButton(.signIn) { request in
+                        let nonce = AppleSignInNonce.make()
+                        appleNonce = nonce
                         request.requestedScopes = [.email, .fullName]
+                        request.nonce = AppleSignInNonce.sha256(nonce)
                     } onCompletion: { result in
                         handleAppleSignIn(result)
                     }
@@ -174,7 +178,8 @@ struct SignInSheet: View {
                 guard
                     let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
                     let idTokenData = credential.identityToken,
-                    let idToken = String(data: idTokenData, encoding: .utf8)
+                    let idToken = String(data: idTokenData, encoding: .utf8),
+                    let nonce = appleNonce
                 else {
                     errorMessage = "Apple sign-in did not return a valid token."
                     return
@@ -182,6 +187,7 @@ struct SignInSheet: View {
 
                 try await SupabaseAuthManager.shared.signInWithApple(
                     idToken: idToken,
+                    nonce: nonce,
                     fullName: credential.fullName
                 )
                 await completeSignIn()

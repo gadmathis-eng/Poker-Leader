@@ -31,12 +31,14 @@ final class SupabaseAuthManager {
         }
     }
 
-    func signInWithApple(idToken: String, fullName: PersonNameComponents?) async throws {
+    /// `nonce` is the raw value whose SHA-256 hash was sent with the Apple request.
+    func signInWithApple(idToken: String, nonce: String, fullName: PersonNameComponents?) async throws {
         let client = try SupabaseBootstrap.requireClient()
         let session = try await client.auth.signInWithIdToken(
             credentials: OpenIDConnectCredentials(
                 provider: .apple,
-                idToken: idToken
+                idToken: idToken,
+                nonce: nonce
             )
         )
         apply(session: session)

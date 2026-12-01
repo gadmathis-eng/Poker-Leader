@@ -1,6 +1,6 @@
 # Pot Master Privacy Policy
 
-Last updated: September 1, 2026
+Last updated: December 1, 2026
 
 Pot Master ("we", "us", or "our") is a home poker tracking app for iPhone. This Privacy Policy explains what information we collect, how we use it, and the choices you have.
 
@@ -29,6 +29,7 @@ To provide circle and session features, we store data you enter, including:
 - Circle names, invite codes, members, and default buy-in or currency settings
 - Session titles, buy-ins, final stacks, settlement payments, and timestamps
 - Friend request metadata (sender, recipient handle, status)
+- Live table data: table codes, seats, buy-ins, top-ups, antes, bets, and the cards dealt in each hand
 - Leaderboard and history derived from the above
 
 ### Information stored only on your device
@@ -64,7 +65,9 @@ We do not sell your personal information.
 
 When you join or create a circle, other members of that circle can see relevant game data for that circle, such as display names, handles, buy-ins, final stacks, and settlement results. Do not join circles or enter information you do not want shared with that group.
 
-Payment usernames you add under Get paid are visible to other signed-in Pot Master users, so that the people you play with can pay you. They also appear in settlement messages you or other players share. You can remove them at any time by clearing them under Get paid.
+Players at a live table see that table's seats, stacks, and the hand in play.
+
+Payment usernames you add under Get paid are visible only to people who share a circle with you, so that the people you play with can pay you. They also appear in settlement messages you or other players share. You can remove them at any time by clearing them under Get paid.
 
 ## Third-Party Services
 

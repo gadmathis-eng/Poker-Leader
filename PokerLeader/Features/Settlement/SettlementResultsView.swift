@@ -7,11 +7,16 @@ struct SettlementResultsView: View {
     @Environment(AppRouter.self) private var router
     @Query private var sessions: [SessionModel]
     @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
-    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
+    @AppStorage(SettingsKey.paymentHandles) private var storedPaymentProfile = ""
     @State private var didCopySettlement = false
     @State private var paymentProfiles: [String: PaymentProfile] = [:]
 
-    private var session: SessionModel? { sessions.first { $0.id == sessionId } }
+    private var session: SessionModel? { sessions.first }
+
+    init(sessionId: UUID) {
+        self.sessionId = sessionId
+        _sessions = Query(filter: #Predicate<SessionModel> { $0.id == sessionId })
+    }
 
     var body: some View {
         Group {

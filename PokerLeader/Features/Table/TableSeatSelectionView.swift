@@ -149,8 +149,9 @@ struct TableSeatSelectionView: View {
 
     private var layoutOccupants: [TableSeatOccupant] {
         let turns = dealTurns
+        let localPlayerKey = repo.localPlayerKey
         return occupants.map { seat in
-            let isLocal = seat.playerKey == repo.localPlayerKey
+            let isLocal = seat.playerKey == localPlayerKey
             let handSeat = hand?.seat(forPlayerKey: seat.playerKey)
             let isShowingDown = hand?.showsCards(forSeat: seat.seatNumber) ?? false
             let dealtCards = handSeat?.cards.count ?? 0
@@ -570,7 +571,7 @@ struct TableSeatSelectionView: View {
         showLeaveTable = false
         let repo = self.repo
         Task {
-            await repo.remove(table)
+            try? await repo.remove(table)
             router.showHome()
             dismiss()
         }
@@ -595,8 +596,11 @@ struct TableSeatSelectionView: View {
         dealHandIfPossible(on: table)
     }
 
+    /// Only the host deals, so two phones never shuffle two different hands.
+    /// A guest who taps Play marks the table started and the host deals.
     private func dealHandIfPossible(on table: OpenTableModel) {
-        if needsDeal(on: table), (try? repo.dealHand(on: table)) == nil {
+        if needsDeal(on: table),
+           !table.isHostLocally || (try? repo.dealHand(on: table)) == nil {
             repo.markStarted(table)
         }
         withAnimation(.easeOut(duration: 0.18)) {

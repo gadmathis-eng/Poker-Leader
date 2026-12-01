@@ -46,8 +46,12 @@ struct TableView: View {
         Decimal(string: draftBuyInText.trimmingCharacters(in: .whitespacesAndNewlines))?.clampedToNonNegative
     }
 
+    private var hasBuyInRate: Bool {
+        TableCurrencyConversion.canConvert(from: draftBuyInCurrencyCode, to: draftSessionCurrencyCode)
+    }
+
     private var canSaveBuyIn: Bool {
-        (draftBuyInAmount ?? 0) > 0
+        (draftBuyInAmount ?? 0) > 0 && hasBuyInRate
     }
 
     private var tableSessionCurrencyCode: String {
@@ -94,6 +98,7 @@ struct TableView: View {
                 }
                 .padding(.vertical)
             }
+            .hardTopScrollEdge()
             .background(AppTheme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -387,6 +392,12 @@ struct TableView: View {
             Text("This is how much you sit down with. Other players choose their own.")
                 .font(.caption)
                 .foregroundStyle(AppTheme.muted)
+
+            if !hasBuyInRate {
+                Text(TableCurrencyConversion.missingRateMessage(from: draftBuyInCurrencyCode, to: draftSessionCurrencyCode))
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.negative)
+            }
 
             Button {
                 Task { await savePersonalBuyIn() }

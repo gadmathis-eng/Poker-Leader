@@ -63,7 +63,12 @@ struct CreateTableSheet: View {
         anteAmount != nil &&
         CurrencyPreferences.isValidCurrencyCode(tableCurrencyCode) &&
         CurrencyPreferences.isValidCurrencyCode(payInCurrencyCode) &&
+        hasRate &&
         !isCreating
+    }
+
+    private var hasRate: Bool {
+        TableCurrencyConversion.canConvert(from: payInCurrencyCode, to: tableCurrencyCode)
     }
 
     var body: some View {
@@ -80,7 +85,11 @@ struct CreateTableSheet: View {
                         onCurrencyTap: { currencyPickerTarget = .buyIn }
                     )
 
-                    if payInCurrencyCode != tableCurrencyCode, (buyInAmount ?? 0) > 0 {
+                    if !hasRate {
+                        Text(TableCurrencyConversion.missingRateMessage(from: payInCurrencyCode, to: tableCurrencyCode))
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.negative)
+                    } else if payInCurrencyCode != tableCurrencyCode, (buyInAmount ?? 0) > 0 {
                         Text("That's \(MoneyFormatting.plain(tableBuyInAmount, currencyCode: tableCurrencyCode)) on the table.")
                             .font(.caption)
                             .foregroundStyle(AppTheme.muted)

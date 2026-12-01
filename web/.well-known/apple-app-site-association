@@ -1,0 +1,13 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["CU3B72FQ42.com.potmaster.app"],
+        "components": [
+          { "/": "/table/*", "comment": "Shared table links, e.g. /table/ABC123" },
+          { "/": "/", "?": { "table": "?*" }, "comment": "Homepage table links, e.g. /?table=ABC123" }
+        ]
+      }
+    ]
+  }
+}

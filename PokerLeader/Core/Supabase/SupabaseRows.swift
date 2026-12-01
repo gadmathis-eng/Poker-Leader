@@ -119,6 +119,73 @@ struct CircleRow: Encodable {
         case lastPlayedAt = "last_played_at"
         case updatedAt = "updated_at"
     }
+
+    var details: CircleDetailsUpdate {
+        CircleDetailsUpdate(
+            name: name,
+            shortCode: shortCode,
+            defaultBuyIn: defaultBuyIn,
+            currencyCode: currencyCode,
+            memberCount: memberCount,
+            gameCount: gameCount,
+            lastPlayedAt: lastPlayedAt,
+            updatedAt: updatedAt
+        )
+    }
+}
+
+/// A copy of a table taken when a write is queued, so a poll that lands
+/// before the write goes out cannot swap in the cloud's seats.
+struct OpenTableWrite {
+    let id: UUID
+    let inviteCode: String
+    let hostDisplayName: String
+    let hostPlayerKey: String
+    let sessionCurrencyCode: String
+    let isStarted: Bool
+    let seats: [SharedTableSeat]
+    let anteAmount: String
+    let hand: SharedTableHand?
+    let createdAt: Date
+    let updatedAt: Date
+
+    @MainActor
+    init(_ table: OpenTableModel) {
+        id = table.id
+        inviteCode = table.inviteCode
+        hostDisplayName = table.hostDisplayName
+        hostPlayerKey = table.hostPlayerKey
+        sessionCurrencyCode = table.sessionCurrencyCode
+        isStarted = table.isStarted
+        seats = table.seats
+        anteAmount = table.anteAmount
+        hand = table.hand
+        createdAt = table.createdAt
+        updatedAt = table.updatedAt
+    }
+}
+
+/// Every circle column except the owner and the creation date.
+struct CircleDetailsUpdate: Encodable {
+    let name: String
+    let shortCode: String
+    let defaultBuyIn: String
+    let currencyCode: String
+    let memberCount: Int
+    let gameCount: Int
+    let lastPlayedAt: Date?
+    let updatedAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case shortCode = "short_code"
+        case defaultBuyIn = "default_buy_in"
+        case currencyCode = "currency_code"
+        case memberCount = "member_count"
+        case gameCount = "game_count"
+        case lastPlayedAt = "last_played_at"
+        case updatedAt = "updated_at"
+    }
 }
 
 struct CircleSummaryUpdate: Encodable {
@@ -200,6 +267,9 @@ struct SessionRow: Encodable {
 }
 
 struct ProfileRow: Codable {
+    /// Payment columns are not readable directly, so `select *` would be refused.
+    static let columns = "id, handle, handle_lower, display_name, display_name_lower, updated_at"
+
     let id: UUID
     let handle: String
     let handleLower: String

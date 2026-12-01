@@ -11,6 +11,8 @@ struct NewCircleSheet: View {
     @State private var showingCurrencyPicker = false
     @State private var isCreating = false
     @State private var errorMessage: String?
+    @State private var showSignIn = false
+    @State private var authManager = SupabaseAuthManager.shared
 
     init() {
         _currencyCode = State(initialValue: UserDefaults.standard.string(forKey: SettingsKey.preferredCurrencyCode) ?? CurrencyPreferences.defaultCurrencyCode)
@@ -77,10 +79,28 @@ struct NewCircleSheet: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
             }
+            .sheet(isPresented: $showSignIn) {
+                SignInSheet()
+                    .modelContext(context)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
+            .onChange(of: authManager.isSignedIn) { _, signedIn in
+                if signedIn {
+                    showSignIn = false
+                    errorMessage = nil
+                }
+            }
         }
     }
 
     private func createCircle() {
+        if SupabaseBootstrap.isConfigured, !authManager.isSignedIn {
+            errorMessage = SupabaseSyncError.notSignedIn.localizedDescription
+            showSignIn = true
+            return
+        }
+
         isCreating = true
         errorMessage = nil
         Task {

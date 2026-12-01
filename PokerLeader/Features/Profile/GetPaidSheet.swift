@@ -1,8 +1,6 @@
 import SwiftUI
 
 enum PaymentProfileStorage {
-    static let key = "paymentHandles"
-
     static func decode(_ json: String) -> PaymentProfile {
         guard
             let data = json.data(using: .utf8),
@@ -22,7 +20,7 @@ enum PaymentProfileStorage {
 
 /// Where other players send money when they owe you.
 struct GetPaidSheet: View {
-    @AppStorage(PaymentProfileStorage.key) private var storedProfile = ""
+    @AppStorage(SettingsKey.paymentHandles) private var storedProfile = ""
     @AppStorage(SettingsKey.preferredCurrencyCode) private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL

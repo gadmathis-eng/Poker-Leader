@@ -28,7 +28,12 @@ struct NewSessionView: View {
     @State private var showingCurrencyPicker = false
     @State private var tableStartError: String?
 
-    private var circle: CircleModel? { circles.first { $0.id == circleId } }
+    private var circle: CircleModel? { circles.first }
+
+    init(circleId: UUID) {
+        self.circleId = circleId
+        _circles = Query(filter: #Predicate<CircleModel> { $0.id == circleId })
+    }
     private var hasUnsavedChanges: Bool {
         title != savedTitle ||
         buyInText != savedBuyInText ||

@@ -43,6 +43,7 @@ enum AccountSessionCoordinator {
         deleteAll(CircleModel.self, in: context)
         deleteAll(FriendRequestModel.self, in: context)
         deleteAll(AppNotificationModel.self, in: context)
+        deleteAll(OpenTableModel.self, in: context)
         try? context.save()
     }
 
@@ -63,6 +64,15 @@ enum AccountSessionCoordinator {
         CircleCreatorStore.clearAll()
         CircleOrderStore.clearAll()
         TableOrderStore.clearAll()
-        UserDefaults.standard.removeObject(forKey: SettingsKey.dismissedNotificationKeys)
+        for key in [
+            SettingsKey.dismissedNotificationKeys,
+            SettingsKey.activeTableInviteCode,
+            SettingsKey.tablePlayerKey,
+            SettingsKey.paymentHandles,
+            SettingsKey.personalBuyInAmount,
+            SettingsKey.personalTableSeat,
+        ] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
     }
 }

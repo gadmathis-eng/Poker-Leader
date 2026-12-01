@@ -11,10 +11,13 @@ struct MainTabView: View {
     @State private var showSignIn = false
     @State private var showProfileOnboarding = false
     @State private var authManager = SupabaseAuthManager.shared
+    /// Set when the sign-in sheet is closed without signing in, so the player
+    /// still gets a name instead of "Your name".
+    @State private var didSkipSignIn = false
 
     private var needsProfileOnboarding: Bool {
         MemberModel.isPlaceholderName(displayName)
-            && (!SupabaseBootstrap.isConfigured || authManager.isSignedIn)
+            && (!SupabaseBootstrap.isConfigured || authManager.isSignedIn || didSkipSignIn)
     }
 
     private var needsSignIn: Bool {
@@ -60,7 +63,11 @@ struct MainTabView: View {
                 .presentationDetents([.medium])
                 .presentationDragIndicator(.hidden)
         }
-        .sheet(isPresented: $showSignIn) {
+        .sheet(isPresented: $showSignIn, onDismiss: {
+            if !authManager.isSignedIn {
+                didSkipSignIn = true
+            }
+        }) {
             SignInSheet()
                 .modelContext(context)
                 .presentationDetents([.large])
@@ -117,7 +124,7 @@ struct MainTabView: View {
         }
         .onChange(of: needsProfileOnboarding) { _, needsOnboarding in
             showProfileOnboarding = needsOnboarding
-            if !needsOnboarding && needsSignIn {
+            if !needsOnboarding && needsSignIn && !didSkipSignIn {
                 showSignIn = true
             }
         }

@@ -77,14 +77,23 @@ struct CirclesHomeView: View {
                             .font(.caption2.weight(.bold))
                             .tracking(AppTheme.sectionTracking)
                             .foregroundStyle(AppTheme.muted)
-                        MoneyText(
-                            amount: allCirclesNet,
-                            currencyCode: preferredCurrencyCode,
-                            font: .system(.title, design: .rounded).weight(.heavy)
-                        )
-                        Text(rateStatusText)
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.muted)
+                        if orderedCircles.isEmpty {
+                            Text("No circles yet")
+                                .font(.headline)
+                                .foregroundStyle(AppTheme.text)
+                            Text("Create a circle for your regular game, or join one with an invite code from a friend.")
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.muted)
+                        } else {
+                            MoneyText(
+                                amount: allCirclesNet,
+                                currencyCode: preferredCurrencyCode,
+                                font: .system(.title, design: .rounded).weight(.heavy)
+                            )
+                            Text(rateStatusText)
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.muted)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
@@ -127,6 +136,7 @@ struct CirclesHomeView: View {
                 }
                 .padding(.vertical)
             }
+            .hardTopScrollEdge()
             .background(AppTheme.background)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

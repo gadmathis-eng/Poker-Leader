@@ -14,6 +14,19 @@ extension View {
     }
 }
 
+extension View {
+    /// A solid cut-off under the toolbar, so a scrolled title never shows
+    /// faintly behind the clock and the floating toolbar buttons.
+    @ViewBuilder
+    func hardTopScrollEdge() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectStyle(.hard, for: .top)
+        } else {
+            self
+        }
+    }
+}
+
 /// A light press response for full-width buttons and tappable cards.
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

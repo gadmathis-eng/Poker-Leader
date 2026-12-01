@@ -9,7 +9,7 @@ struct ProfileSettingsView: View {
     @AppStorage(SettingsKey.preferredCurrencyCode) private var preferredCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @State private var showProfileControls = false
     @State private var settingsInitialTab: SettingsTab = .profile
-    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
+    @AppStorage(SettingsKey.paymentHandles) private var storedPaymentProfile = ""
     @State private var showAddFriend = false
     @State private var showGetPaid = false
     @State private var showSignIn = false
@@ -206,6 +206,7 @@ struct ProfileSettingsView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 24)
             }
+            .hardTopScrollEdge()
             .background(AppTheme.background)
             .navigationBarTitleDisplayMode(.inline)
             .onAppear {

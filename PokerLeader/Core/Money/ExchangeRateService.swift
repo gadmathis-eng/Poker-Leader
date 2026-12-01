@@ -146,13 +146,20 @@ struct ExchangeRateCache {
     }
 }
 
-final class ExchangeRateService {
+/// Read from SwiftUI on the main thread and refreshed from a background task,
+/// so the rates sit behind a lock.
+final class ExchangeRateService: @unchecked Sendable {
     static let shared = ExchangeRateService()
 
     private let provider: ExchangeRateProvider
     private let cache: ExchangeRateCache
-    private(set) var snapshot: ExchangeRateSnapshot
+    private let lock = NSLock()
+    private var storedSnapshot: ExchangeRateSnapshot
     private var isRefreshing = false
+
+    var snapshot: ExchangeRateSnapshot {
+        lock.withLock { storedSnapshot }
+    }
 
     private let refreshInterval: TimeInterval = 24 * 60 * 60
 
@@ -167,18 +174,22 @@ final class ExchangeRateService {
     ) {
         self.provider = provider
         self.cache = cache
-        self.snapshot = cache.load()
+        self.storedSnapshot = cache.load()
             ?? ExchangeRateSnapshot(ratesPerBase: BuiltInExchangeRates.ratesPerUSD, updatedAt: .distantPast)
     }
 
     func refreshIfNeeded(now: Date = .now) async {
-        guard !isRefreshing, now.timeIntervalSince(snapshot.updatedAt) >= refreshInterval else { return }
-        isRefreshing = true
-        defer { isRefreshing = false }
+        let shouldRefresh = lock.withLock {
+            guard !isRefreshing, now.timeIntervalSince(storedSnapshot.updatedAt) >= refreshInterval else { return false }
+            isRefreshing = true
+            return true
+        }
+        guard shouldRefresh else { return }
+        defer { lock.withLock { isRefreshing = false } }
 
         do {
             let latest = try await provider.fetchLatestRates()
-            snapshot = latest
+            lock.withLock { storedSnapshot = latest }
             cache.save(latest)
         } catch {
             // Offline or the service is down: keep the last rates we had.
@@ -197,6 +208,7 @@ final class ExchangeRateService {
         let targetCode = CurrencyPreferences.normalizedCurrencyCode(targetCurrencyCode)
         guard sourceCode != targetCode else { return amount }
 
+        let snapshot = self.snapshot
         guard
             let sourceRate = snapshot.ratePerBase(for: sourceCode),
             let targetRate = snapshot.ratePerBase(for: targetCode),

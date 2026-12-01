@@ -154,6 +154,7 @@ final class SessionRepository {
     }
 
     func settle(session: SessionModel) {
+        let wasSettled = session.status == .settled
         let nets = SettlementService.computeNets(players: session.players)
         for player in session.players {
             if let entry = nets.first(where: { $0.id == player.id }) {
@@ -175,14 +176,20 @@ final class SessionRepository {
             context.insert(model)
         }
         session.status = .settled
-        session.endedAt = .now
+        if !wasSettled {
+            session.endedAt = .now
+        }
         session.summaryLine = nets.first.map { "\($0.name) \(MoneyFormatting.format($0.net, currencyCode: session.currencyCode))" }
         if let circle = session.circle {
-            circle.gameCount += 1
-            circle.lastPlayedAt = .now
+            circle.gameCount = circle.sessions.filter { $0.status == .settled }.count
+            if !wasSettled {
+                circle.lastPlayedAt = .now
+            }
         }
         try? context.save()
-        createGamePlayedNotification(for: session)
+        if !wasSettled {
+            createGamePlayedNotification(for: session)
+        }
         sync(session)
     }
 

@@ -62,30 +62,23 @@ final class SupabaseSyncService {
                 .value
         }
 
-        var snapshots: [CloudCirclePullSnapshot] = []
-        for row in ownedRows {
+        let circleIds = (ownedRows + memberRows).map(\.id.uuidString)
+        var sessionsByCircle: [UUID: [SessionPayloadRow]] = [:]
+        if !circleIds.isEmpty {
             let sessionRows: [SessionPayloadRow] = try await client
                 .from("sessions")
                 .select()
-                .eq("circle_id", value: row.id.uuidString)
+                .in("circle_id", values: circleIds)
                 .execute()
                 .value
-
-            snapshots.append(row.pullSnapshot(currentUserId: currentUserUUID, isOwner: true, sessions: sessionRows))
+            sessionsByCircle = Dictionary(grouping: sessionRows, by: \.circleId)
         }
 
-        for row in memberRows {
-            let sessionRows: [SessionPayloadRow] = try await client
-                .from("sessions")
-                .select()
-                .eq("circle_id", value: row.id.uuidString)
-                .execute()
-                .value
-
-            snapshots.append(row.pullSnapshot(currentUserId: currentUserUUID, isOwner: false, sessions: sessionRows))
+        return ownedRows.map {
+            $0.pullSnapshot(currentUserId: currentUserUUID, isOwner: true, sessions: sessionsByCircle[$0.id] ?? [])
+        } + memberRows.map {
+            $0.pullSnapshot(currentUserId: currentUserUUID, isOwner: false, sessions: sessionsByCircle[$0.id] ?? [])
         }
-
-        return snapshots
     }
 
     func upsertCircle(_ circle: CircleModel) async throws {
@@ -106,7 +99,17 @@ final class SupabaseSyncService {
             updatedAt: .now
         )
 
-        try await client.from("circles").upsert(row).execute()
+        // The owner is only written when the circle is first created. Members
+        // edit the rest of the row, and must never take the circle over.
+        try await client
+            .from("circles")
+            .upsert(row, returning: .minimal, ignoreDuplicates: true)
+            .execute()
+        try await client
+            .from("circles")
+            .update(row.details)
+            .eq("id", value: circle.id.uuidString)
+            .execute()
 
         for member in circle.members {
             try await upsertMember(member, in: circle)
@@ -244,9 +247,9 @@ final class SupabaseSyncService {
         )
 
         do {
-            try await client.from("profiles").upsert(row).execute()
+            try await client.from("profiles").upsert(row, returning: .minimal).execute()
         } catch {
-            try await client.from("profiles").upsert(row.legacyFallback).execute()
+            try await client.from("profiles").upsert(row.legacyFallback, returning: .minimal).execute()
         }
     }
 
@@ -260,7 +263,8 @@ final class SupabaseSyncService {
                     paymentHandles: profile.isEmpty ? nil : profile.rawHandles,
                     preferredPayment: profile.preferred?.rawValue,
                     updatedAt: .now
-                )
+                ),
+                returning: .minimal
             )
             .eq("id", value: userId)
             .execute()
@@ -274,12 +278,22 @@ final class SupabaseSyncService {
         guard !keys.isEmpty else { return [:] }
 
         let client = try SupabaseBootstrap.requireClient()
-        let rows: [ProfilePaymentRow] = try await client
-            .from("profiles")
-            .select("handle_lower, payment_handles, preferred_payment")
-            .in("handle_lower", values: keys)
-            .execute()
-            .value
+        let rows: [ProfilePaymentRow]
+        do {
+            // Only returns people who share a circle with the signed-in user.
+            rows = try await client
+                .rpc("payment_profiles_for_handles", params: ["p_handles": keys])
+                .execute()
+                .value
+        } catch {
+            // Projects that have not run 20261201120000_harden_rls.sql yet.
+            rows = try await client
+                .from("profiles")
+                .select("handle_lower, payment_handles, preferred_payment")
+                .in("handle_lower", values: keys)
+                .execute()
+                .value
+        }
 
         var profiles: [String: PaymentProfile] = [:]
         for row in rows {
@@ -314,7 +328,7 @@ final class SupabaseSyncService {
     private func matchingProfiles(forDisplayNameLower lower: String, client: SupabaseClient) async throws -> [ProfileRow] {
         if let rows: [ProfileRow] = try? await client
             .from("profiles")
-            .select()
+            .select(ProfileRow.columns)
             .eq("display_name_lower", value: lower)
             .limit(1)
             .execute()
@@ -345,7 +359,7 @@ final class SupabaseSyncService {
 
         let rows: [ProfileRow] = try await client
             .from("profiles")
-            .select()
+            .select(ProfileRow.columns)
             .eq("id", value: userId)
             .limit(1)
             .execute()
@@ -366,7 +380,7 @@ final class SupabaseSyncService {
         let client = try SupabaseBootstrap.requireClient()
         let rows: [ProfileRow] = try await client
             .from("profiles")
-            .select()
+            .select(ProfileRow.columns)
             .eq("handle_lower", value: normalizedHandle.lowercased())
             .limit(1)
             .execute()
@@ -539,10 +553,13 @@ final class SupabaseSyncService {
             .filter { $0.caseInsensitiveCompare(userId) != .orderedSame }
         guard !hostIds.isEmpty else { return [] }
 
+        // A table nobody has touched for a day was abandoned, not left live.
+        let staleCutoff = ISO8601DateFormatter().string(from: Date.now.addingTimeInterval(-24 * 60 * 60))
         let rows: [OpenTableRow] = try await client
             .from("open_tables")
             .select()
             .in("host_user_id", values: hostIds)
+            .gte("updated_at", value: staleCutoff)
             .order("updated_at", ascending: false)
             .execute()
             .value
@@ -551,6 +568,10 @@ final class SupabaseSyncService {
     }
 
     func upsertOpenTable(_ table: OpenTableModel) async throws {
+        try await upsertOpenTable(OpenTableWrite(table))
+    }
+
+    func upsertOpenTable(_ table: OpenTableWrite) async throws {
         let userId = try await ensureReady()
         let client = try SupabaseBootstrap.requireClient()
         guard let hostUserId = UUID(uuidString: userId) else {
@@ -582,6 +603,10 @@ final class SupabaseSyncService {
     }
 
     func updateOpenTableSeats(_ table: OpenTableModel) async throws {
+        try await updateOpenTableSeats(OpenTableWrite(table))
+    }
+
+    func updateOpenTableSeats(_ table: OpenTableWrite) async throws {
         _ = try await ensureReady()
         let client = try SupabaseBootstrap.requireClient()
 

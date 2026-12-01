@@ -12,7 +12,7 @@ struct ActiveNowSection: View {
     @AppStorage(SettingsKey.displayName) private var displayName = MemberModel.placeholderName
     @AppStorage(SettingsKey.personalBuyInCurrencyCode) private var personalBuyInCurrencyCode = CurrencyPreferences.defaultCurrencyCode
     @AppStorage(SettingsKey.personalBuyInAmount) private var personalBuyInAmountString = ""
-    @AppStorage(TableRepository.activeInviteCodeKey) private var activeInviteCode = ""
+    @AppStorage(SettingsKey.activeTableInviteCode) private var activeInviteCode = ""
 
     @Query(sort: \SessionModel.startedAt, order: .reverse) private var sessions: [SessionModel]
     @Query(sort: \OpenTableModel.updatedAt, order: .reverse) private var localTables: [OpenTableModel]
@@ -30,10 +30,11 @@ struct ActiveNowSection: View {
     }
 
     private var activeSessions: [SessionModel] {
-        sessions
+        let owned = ownedCircleIds
+        return sessions
             .filter { session in
                 guard let circleId = session.circle?.id else { return false }
-                return session.status != .settled && ownedCircleIds.contains(circleId)
+                return session.status != .settled && owned.contains(circleId)
             }
             .sorted { lhs, rhs in
                 let left = statusRank(lhs.status)
@@ -43,9 +44,10 @@ struct ActiveNowSection: View {
             }
     }
 
-    private var activeCircles: [CircleModel] {
+    private func activeCircles(for activeSessions: [SessionModel]) -> [CircleModel] {
         let ids = Set(activeSessions.compactMap { $0.circle?.id })
-        return CircleOrderStore.ordered(circles).filter { ownedCircleIds.contains($0.id) && ids.contains($0.id) }
+        let owned = ownedCircleIds
+        return CircleOrderStore.ordered(circles).filter { owned.contains($0.id) && ids.contains($0.id) }
     }
 
     /// Only the table you are at right now. Older tables stay under "Your other
@@ -58,16 +60,16 @@ struct ActiveNowSection: View {
             .map { ActiveTableItem(local: $0, playerKey: repo.localPlayerKey) }
     }
 
-    private var isEmpty: Bool {
-        activeSessions.isEmpty && activeCircles.isEmpty && tableItems.isEmpty
-    }
-
     var body: some View {
+        let activeSessions = self.activeSessions
+        let activeCircles = self.activeCircles(for: activeSessions)
+        let tableItems = self.tableItems
+
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Active now")
 
-            if isEmpty {
-                Text("No live games, circles, or sessions in the ones you still have.")
+            if activeSessions.isEmpty && activeCircles.isEmpty && tableItems.isEmpty {
+                Text("Nothing live right now. Sessions and tables you start or join show up here.")
                     .font(.subheadline)
                     .foregroundStyle(AppTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -83,7 +85,7 @@ struct ActiveNowSection: View {
                 if !activeCircles.isEmpty {
                     groupHeader("Circles")
                     ForEach(activeCircles) { circle in
-                        circleCard(circle)
+                        circleCard(circle, session: activeSessions.first { $0.circle?.id == circle.id })
                     }
                 }
 
@@ -141,8 +143,7 @@ struct ActiveNowSection: View {
         )
     }
 
-    private func circleCard(_ circle: CircleModel) -> some View {
-        let session = primarySession(in: circle)
+    private func circleCard(_ circle: CircleModel, session: SessionModel?) -> some View {
         let detail = session.map { "\($0.displayTitle(in: circle)) · \(statusLabel($0.status))" }
             ?? "\(circle.memberCount) members"
         return card(
@@ -489,8 +490,11 @@ struct EditTableDestination: View {
 
     @Query private var tables: [OpenTableModel]
 
-    private var table: OpenTableModel? {
-        tables.first { $0.id == tableId }
+    private var table: OpenTableModel? { tables.first }
+
+    init(tableId: UUID) {
+        self.tableId = tableId
+        _tables = Query(filter: #Predicate<OpenTableModel> { $0.id == tableId })
     }
 
     var body: some View {

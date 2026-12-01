@@ -10,7 +10,12 @@ struct CircleDetailView: View {
     @State private var showCircleSettings = false
     @State private var showJoinTable = false
 
-    private var circle: CircleModel? { circles.first { $0.id == circleId } }
+    private var circle: CircleModel? { circles.first }
+
+    init(circleId: UUID) {
+        self.circleId = circleId
+        _circles = Query(filter: #Predicate<CircleModel> { $0.id == circleId })
+    }
 
     var body: some View {
         Group {

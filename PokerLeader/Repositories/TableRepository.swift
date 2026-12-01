@@ -37,9 +37,6 @@ enum TableRepositoryError: LocalizedError, Equatable {
 
 @MainActor
 final class TableRepository {
-    static let activeInviteCodeKey = "activeTableInviteCode"
-    private static let playerKeyKey = "tablePlayerKey"
-
     let context: ModelContext
 
     init(context: ModelContext) {
@@ -51,22 +48,22 @@ final class TableRepository {
             return userId
         }
 
-        if let existing = UserDefaults.standard.string(forKey: Self.playerKeyKey), !existing.isEmpty {
+        if let existing = UserDefaults.standard.string(forKey: SettingsKey.tablePlayerKey), !existing.isEmpty {
             return existing
         }
 
         let created = UUID().uuidString
-        UserDefaults.standard.set(created, forKey: Self.playerKeyKey)
+        UserDefaults.standard.set(created, forKey: SettingsKey.tablePlayerKey)
         return created
     }
 
     var activeInviteCode: String? {
         get {
-            let code = UserDefaults.standard.string(forKey: Self.activeInviteCodeKey) ?? ""
+            let code = UserDefaults.standard.string(forKey: SettingsKey.activeTableInviteCode) ?? ""
             return code.isEmpty ? nil : TableInviteDeepLink.normalizedCode(code)
         }
         set {
-            UserDefaults.standard.set(newValue.map(TableInviteDeepLink.normalizedCode) ?? "", forKey: Self.activeInviteCodeKey)
+            UserDefaults.standard.set(newValue.map(TableInviteDeepLink.normalizedCode) ?? "", forKey: SettingsKey.activeTableInviteCode)
         }
     }
 
@@ -259,9 +256,9 @@ final class TableRepository {
         publish(table)
     }
 
-    func remove(_ table: OpenTableModel) async {
+    func remove(_ table: OpenTableModel) async throws {
         if table.isHostLocally {
-            await deleteHosted(table)
+            try await deleteHosted(table)
         } else {
             await leave(table)
         }
@@ -404,16 +401,24 @@ final class TableRepository {
         apply(snapshot: snapshot, existing: table)
     }
 
+    /// The last write queued for each table, so writes leave in the order they
+    /// were made and the newest one lands last.
+    private static var pendingWrites: [String: Task<Void, Never>] = [:]
+
     func publish(_ table: OpenTableModel) {
         table.updatedAt = .now
         try? context.save()
 
         guard SupabaseBootstrap.isConfigured, SupabaseAuthManager.shared.isSignedIn else { return }
-        Task {
-            if table.isHostLocally {
-                try? await SupabaseSyncService.shared.upsertOpenTable(table)
+        let write = OpenTableWrite(table)
+        let isHost = table.isHostLocally
+        let previous = Self.pendingWrites[write.inviteCode]
+        Self.pendingWrites[write.inviteCode] = Task {
+            await previous?.value
+            if isHost {
+                try? await SupabaseSyncService.shared.upsertOpenTable(write)
             } else {
-                try? await SupabaseSyncService.shared.updateOpenTableSeats(table)
+                try? await SupabaseSyncService.shared.updateOpenTableSeats(write)
             }
         }
     }
@@ -535,9 +540,12 @@ final class TableRepository {
         forget(table)
     }
 
-    private func deleteHosted(_ table: OpenTableModel) async {
+    /// The local copy is only dropped once the cloud row is gone, so a failed
+    /// delete can be retried instead of leaving a "live" table nobody hosts.
+    private func deleteHosted(_ table: OpenTableModel) async throws {
         if SupabaseBootstrap.isConfigured, SupabaseAuthManager.shared.isSignedIn {
-            try? await SupabaseSyncService.shared.deleteOpenTable(inviteCode: table.inviteCode)
+            await Self.pendingWrites[table.inviteCode]?.value
+            try await SupabaseSyncService.shared.deleteOpenTable(inviteCode: table.inviteCode)
         }
         forget(table)
     }

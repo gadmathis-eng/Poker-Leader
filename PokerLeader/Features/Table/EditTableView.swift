@@ -298,7 +298,7 @@ struct EditTableView: View {
         dismiss()
 
         Task {
-            await repo.remove(target)
+            try? await repo.remove(target)
             notifyChange()
         }
     }

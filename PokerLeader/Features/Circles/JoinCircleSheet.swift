@@ -9,6 +9,8 @@ struct JoinCircleSheet: View {
     @State private var inviteCode: String
     @State private var errorMessage: String?
     @State private var isJoining = false
+    @State private var showSignIn = false
+    @State private var authManager = SupabaseAuthManager.shared
 
     init(initialInviteCode: String? = nil) {
         _inviteCode = State(initialValue: initialInviteCode?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() ?? "")
@@ -47,10 +49,28 @@ struct JoinCircleSheet: View {
                         .disabled(inviteCode.trimmingCharacters(in: .whitespaces).isEmpty || isJoining)
                 }
             }
+            .sheet(isPresented: $showSignIn) {
+                SignInSheet()
+                    .modelContext(context)
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
+            .onChange(of: authManager.isSignedIn) { _, signedIn in
+                if signedIn {
+                    showSignIn = false
+                    errorMessage = nil
+                }
+            }
         }
     }
 
     private func join() {
+        if SupabaseBootstrap.isConfigured, !authManager.isSignedIn {
+            errorMessage = SupabaseSyncError.notSignedIn.localizedDescription
+            showSignIn = true
+            return
+        }
+
         isJoining = true
         errorMessage = nil
         Task {

@@ -12,7 +12,7 @@ struct LeaveTableSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKey.playerHandle) private var playerHandle = MemberModel.placeholderHandle
-    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
+    @AppStorage(SettingsKey.paymentHandles) private var storedPaymentProfile = ""
     @State private var paymentProfiles: [String: PaymentProfile] = [:]
 
     private var payments: [SettlementPayment] {

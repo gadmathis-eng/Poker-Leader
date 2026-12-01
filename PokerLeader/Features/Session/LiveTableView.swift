@@ -10,7 +10,12 @@ struct LiveTableView: View {
     @State private var playerMoneyTexts: [UUID: String] = [:]
     @State private var editingMoney: MoneyAmountEditorState?
 
-    private var session: SessionModel? { sessions.first { $0.id == sessionId } }
+    private var session: SessionModel? { sessions.first }
+
+    init(sessionId: UUID) {
+        self.sessionId = sessionId
+        _sessions = Query(filter: #Predicate<SessionModel> { $0.id == sessionId })
+    }
     private var repo: SessionRepository { SessionRepository(context: context) }
 
     var body: some View {

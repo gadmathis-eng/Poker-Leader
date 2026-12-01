@@ -216,7 +216,7 @@ struct YouOweCard: View {
     let ownHandle: String
     let linksFor: (SettlementPayment) -> [PaymentLink]
 
-    @AppStorage(PaymentProfileStorage.key) private var storedPaymentProfile = ""
+    @AppStorage(SettingsKey.paymentHandles) private var storedPaymentProfile = ""
     @State private var showGetPaid = false
 
     private var owing: [SettlementPayment] {

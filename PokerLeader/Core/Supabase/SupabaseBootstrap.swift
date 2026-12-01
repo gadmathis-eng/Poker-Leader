@@ -24,7 +24,10 @@ enum SupabaseBootstrap {
             supabaseURL: url,
             supabaseKey: key,
             options: SupabaseClientOptions(
-                auth: .init(redirectToURL: authRedirectURL)
+                auth: .init(
+                    redirectToURL: authRedirectURL,
+                    emitLocalSessionAsInitialSession: true
+                )
             )
         )
         return true

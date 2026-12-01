@@ -53,8 +53,12 @@ struct JoinBuyInSheet: View {
         payInCurrencyCode != tableCurrencyCode && amount > 0
     }
 
+    private var hasRate: Bool {
+        TableCurrencyConversion.canConvert(from: payInCurrencyCode, to: tableCurrencyCode)
+    }
+
     private var canSit: Bool {
-        amount > 0
+        amount > 0 && hasRate
     }
 
     var body: some View {
@@ -92,7 +96,12 @@ struct JoinBuyInSheet: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel("Buy-in \(MoneyFormatting.plain(amount, currencyCode: payInCurrencyCode))")
 
-                if showsConversion {
+                if !hasRate {
+                    Text(TableCurrencyConversion.missingRateMessage(from: payInCurrencyCode, to: tableCurrencyCode))
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.negative)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else if showsConversion {
                     Text("That's \(MoneyFormatting.plain(tableAmount, currencyCode: tableCurrencyCode)) on the table.")
                         .font(.caption)
                         .foregroundStyle(AppTheme.muted)

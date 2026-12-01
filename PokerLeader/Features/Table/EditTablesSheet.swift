@@ -39,7 +39,7 @@ struct EditTablesSheet: View {
             let repo = TableRepository(context: context)
             for id in deletedIds {
                 guard let table = try? repo.fetch(id: id) else { continue }
-                await repo.remove(table)
+                try? await repo.remove(table)
             }
             onChange()
         }

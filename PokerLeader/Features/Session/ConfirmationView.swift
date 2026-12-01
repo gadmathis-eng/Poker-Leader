@@ -7,7 +7,12 @@ struct ConfirmationView: View {
     let sessionId: UUID
 
     @Query private var sessions: [SessionModel]
-    private var session: SessionModel? { sessions.first { $0.id == sessionId } }
+    private var session: SessionModel? { sessions.first }
+
+    init(sessionId: UUID) {
+        self.sessionId = sessionId
+        _sessions = Query(filter: #Predicate<SessionModel> { $0.id == sessionId })
+    }
     private var repo: SessionRepository { SessionRepository(context: context) }
 
     var body: some View {

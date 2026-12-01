@@ -323,7 +323,7 @@ final class TableRepositoryStartTests: XCTestCase {
 
         XCTAssertEqual(repo.activeInviteCode, inviteCode)
 
-        await repo.remove(table)
+        try await repo.remove(table)
 
         XCTAssertNil(try repo.fetch(id: id))
         XCTAssertNil(try repo.table(inviteCode: inviteCode))
@@ -347,7 +347,7 @@ final class TableRepositoryStartTests: XCTestCase {
         repo.makeActive(joined)
         let id = joined.id
 
-        await repo.remove(joined)
+        try await repo.remove(joined)
 
         XCTAssertNil(try repo.fetch(id: id))
         XCTAssertNil(repo.activeInviteCode)

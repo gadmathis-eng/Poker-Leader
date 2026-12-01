@@ -13,4 +13,7 @@ enum SettingsKey {
     static let personalBuyInAmount = "personalBuyInAmount"
     static let personalTableSeat = "personalTableSeat"
     static let dismissedNotificationKeys = "dismissedNotificationKeys"
+    static let activeTableInviteCode = "activeTableInviteCode"
+    static let tablePlayerKey = "tablePlayerKey"
+    static let paymentHandles = "paymentHandles"
 }
