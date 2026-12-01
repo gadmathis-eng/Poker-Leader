@@ -108,6 +108,7 @@ struct NotificationCenterSheet: View {
     let onRefresh: () async -> Void
 
     @State private var actingOnNotificationId: UUID?
+    @State private var visibleCount = NotificationListPagination.pageSize
 
     private var visibleNotifications: [AppNotificationModel] {
         notifications.filter { notification in
@@ -116,6 +117,10 @@ struct NotificationCenterSheet: View {
             }
             return true
         }
+    }
+
+    private var pagedNotifications: [AppNotificationModel] {
+        Array(visibleNotifications.prefix(visibleCount))
     }
 
     var body: some View {
@@ -130,8 +135,11 @@ struct NotificationCenterSheet: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 10) {
-                            ForEach(visibleNotifications) { notification in
+                            ForEach(pagedNotifications) { notification in
                                 notificationCard(notification)
+                                    .onAppear {
+                                        loadMoreIfNeeded(for: notification)
+                                    }
                             }
                         }
                         .padding()
@@ -292,5 +300,25 @@ struct NotificationCenterSheet: View {
         }
         dismiss()
         router.push(.settlement(sessionId))
+    }
+
+    private func loadMoreIfNeeded(for notification: AppNotificationModel) {
+        guard let index = pagedNotifications.firstIndex(where: { $0.id == notification.id }) else { return }
+        guard index >= visibleCount - NotificationListPagination.prefetchThreshold else { return }
+        guard visibleCount < visibleNotifications.count else { return }
+
+        visibleCount = NotificationListPagination.nextVisibleCount(
+            current: visibleCount,
+            total: visibleNotifications.count
+        )
+    }
+}
+
+enum NotificationListPagination {
+    static let pageSize = 6
+    static let prefetchThreshold = 1
+
+    static func nextVisibleCount(current: Int, total: Int) -> Int {
+        min(current + pageSize, total)
     }
 }
